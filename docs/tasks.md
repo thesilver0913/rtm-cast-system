@@ -1,0 +1,84 @@
+# 実装タスク
+
+順番に進める。各マイルストーンの「完了の条件」を満たしたら次へ。仕様は [spec.md](spec.md)、データ元は [data-sources.md](data-sources.md)。
+
+## すべてのマイルストーンに共通する完了の条件
+
+各マイルストーンの条件に加えて、次を満たす（必須事項の詳細は `CLAUDE.md` の「制作の必須事項」）。
+
+- `npm test` と `npm run check` が通る。`npm test` には UI バインディングの検査（`src/ui-binding.test.ts`）とコントラストの検査（`src/lib/ui/contrast.test.ts`）が含まれる。
+- 画面部品を足したら、spec.md 6 章の「バインディング」の表に行があり、実装と合っている。
+- 色や文字と背景の組み合わせを足したら、`colors.css` と `contrast.test.ts` の `PAIRS` に入っている。
+- 文言・コメント・テスト名が日本語。ユーザーへの確認は質問カードで行った。
+
+## M0 雛形（済み）
+
+- SvelteKit + TypeScript の雛形をこのフォルダに作る。既存の `src/lib/core/`、`data/`、`docs/`、`CLAUDE.md` は残す（`npx sv create` の途中で上書きされないよう、別の場所に作ってから移すとよい）。
+- PWA の仕組みを入れる（`@vite-pwa/sveltekit` など）。manifest は縦向き固定、`display: standalone`。
+- テストは Vitest に移す。`src/lib/core/core.test.ts` は `node:test` で書いてあるので、`vitest` の `describe/it/expect` に書き換える（内容は変えない）。
+- 完了の条件: `npm run dev` で空の画面が開く。`npm test` で既存のテスト（コア 18 件、oud2 14 件）が通る。型チェックが通る。
+- 実際: SvelteKit 3 / Svelte 5 / Vite 8。テストは `vitest` の `test/expect` に書き換えた（`describe` は使っていない）。SvelteKit では manifest のリンクと Service Worker の登録が自動で入らないので、`+layout.svelte` で出している。オフライン起動のため全ページを prerender する。adapter は仮の `adapter-auto`（配信先が決まったら M7 で差し替える）。アイコンは未作成（M7）。
+
+## M1 コアの確認
+
+- `src/lib/core/` の型と関数を読み、仕様書と食い違いがないか確認する。食い違いがあれば、仕様書ではなくコードを直す前にユーザーへ確認する。
+- `TripState` を Svelte のストア（runes）で包み、`dispatch(cmd)` で `reduceTrip` を呼ぶ層を作る。
+- 完了の条件: コアに Svelte への依存が入っていない。ストアのテストがある。
+
+## M2 静的な画面（サンプルデータで）
+
+- 参考画面（`docs/assets/reference-screen.png`）と同じ見た目を、`data/sample/trip.json` で再現する。
+- 部品: `HeaderBar`、`NoticeStrip`/`NoticeCard`、`ContextBar`、`TimetableStrip`、`PerspectiveLane`/`StationCard`、`RouteDiagram`、`ActionBar`。構造は spec.md の「画面構造」。
+- 色・角丸・文字は spec.md の「デザイン言語」に従う。色は `src/lib/ui/colors.css` の CSS 変数に切り出し、文字と背景の組み合わせを `contrast.test.ts` の `PAIRS` に登録する。
+- 完了の条件: iPad 縦（820×1180）の表示が参考画面と並べて見比べられる。フォーカス駅・通過駅・未受領バッジの各状態が出る。
+
+## M3 操作と状態遷移
+
+- 「停車」「発車」「戻る」、通告のタップ（選択のハイライト + 受領の確認ダイアログ）を実装する。
+- 位置の更新をシミュレートする開発用の操作（スライダーなど）を付け、接近・停車・発車・浸水域の入退を画面で確かめられるようにする。
+- 完了の条件: spec.md の状態遷移の 5 つがすべて画面で再現できる。無効な操作が無視される。
+
+## M4 マスタの取り込み
+
+- `MasterSource` インターフェースを作り、サンプル JSON の実装から始める。
+- oud2 の読み取り（`src/lib/adapters/oud2/`）は実装済み・テスト済み。残りは、`MasterSource` から oud2 を使う配線、使うダイヤの選択、キロ程の供給、`validateTimetable` の警告のログ出力。
+- 完了の条件: 実マスタで画面が動く。検証の警告が画面の外（ログ）に出る。
+
+## M5 WebCTC との接続
+
+- WebCTC の API はソースで確認済み（`docs/webctc-api.md`）。それに沿って `LiveSource` を実装する。列車名（`TrainData.name`）と速度の換算は確認済み。信号の現示は取得しない（画面は位置の記号だけ）。
+- OpenAPI から型を生成し（`openapi-typescript` など）、`LiveSource` を実装する。WebSocket は再接続（指数バックオフ）を入れる。
+- WebCTC の座標をキロ程へ変換する層を作る。駅マスタの Waypoint ID を使う。
+- 完了の条件: 実機（ゲーム）で、列車の動きに合わせて現在位置とフォーカス駅が変わる。
+
+## M6 通告と実績のバックエンド
+
+- 置き場は WebCTC と同じマシン（リバースプロキシの裏、同一オリジン）。通告と実績を保管する小さなバックエンドを作る。技術は Node（Hono など）+ SQLite を第一候補とする。配信は WebSocket か SSE で、運転台は自分の列車番号で購読する。
+- 通告の受信（push）、受領の送信、実績の送信。送信は冪等キー付きの未送信キューを経由する。
+- 完了の条件: 通告を発行すると端末のカードに「未受領」で出る。確認ダイアログで受領すると「送信中」を経て「受領済」になる。オフラインで受領してもキューに残り、復帰後に送られる。
+
+## M6b 指令側（通告を出す画面）
+
+- 同じ SvelteKit のアプリの別ルート（`/dispatch`）に作る。型とコアは運転台側と共有する（`Notice`、`NoticeStatus`）。
+- 認証は指令側だけ合言葉（共有トークン）。運転台側は認証なしで始める。
+- できること: 通告の作成と送信（宛先は列車番号）、走行中の列車の一覧（WebCTC の `/api/trains` の `name` から作る）、列車ごとの通告の状態（未受領・送信中・受領済）の一覧、取り消しと訂正。
+- 通告の種類は、まず `trackChange`（着線変更）と `other`（自由文）。徐行・運転停止などを足すかは未決（ユーザーに確認する）。
+- 後回し: 遅れの表示、実績と時刻表の比較。
+- 完了の条件: 指令の画面から着線変更を送ると、該当列車の運転台に出て、受領の状態が指令の画面に戻る。
+
+## M7 PWA の仕上げ
+
+- HTTPS で配信する（cloudflared などのプロキシ）。WebCTC とオリジンを揃える。
+- Service Worker でマスタと画面をキャッシュし、オフラインで起動できるようにする。
+- 時計の同期（サーバー優先、途絶で端末時計）。
+- 完了の条件: 機内モード相当で起動し、キャッシュしたマスタで画面が出る。ライブデータが取れないときの表示（測位不可、時計の印）が出る。
+
+## 実機で決める調整値
+
+`src/lib/core/derive.ts` の定数。仮の値なので、実機で動かして決める。
+
+| 定数 | 仮の値 |
+|---|---|
+| `APPROACH_DISTANCE_M`（駅接近の距離） | 500 m |
+| `HAZARD_HYSTERESIS_M`（浸水域の境界の幅） | 20 m |
+| `CLOCK_STALE_AFTER_MS`（同期途絶の判定） | 10 秒 |

@@ -1,0 +1,48 @@
+import { defineConfig } from 'vitest/config';
+import adapter from '@sveltejs/adapter-auto';
+import { withPwa } from '@vite-pwa/sveltekit';
+
+export default defineConfig({
+	plugins: [
+		withPwa(
+			{
+				compilerOptions: {
+					// Svelte 6 までは明示が必要（node_modules 以外を runes モードにする）
+					runes: ({ filename }) =>
+						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+				},
+				// ponytail: 配信先が決まったら adapter を差し替える（M7）
+				adapter: adapter()
+			},
+			{
+				registerType: 'autoUpdate',
+				// SvelteKit は HTML を Vite で変換しないので、登録スクリプトは +layout.svelte で出す
+				injectRegister: 'script-defer',
+				manifest: {
+					name: '運転支援タブレット',
+					short_name: '運転支援',
+					lang: 'ja',
+					display: 'standalone',
+					orientation: 'portrait',
+					background_color: '#000000',
+					theme_color: '#000000',
+					icons: []
+				}
+			}
+		)
+	],
+	test: {
+		expect: { requireAssertions: true },
+		projects: [
+			{
+				extends: './vite.config.ts',
+				test: {
+					name: 'server',
+					environment: 'node',
+					include: ['src/**/*.{test,spec}.{js,ts}'],
+					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+				}
+			}
+		]
+	}
+});

@@ -1,0 +1,46 @@
+// コントラストの検査。基準は CLAUDE.md の「制作の必須事項」。
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from 'vitest';
+import { contrastRatio, parseColorVars } from './contrast.ts';
+
+/** 基準: 主情報 7、その他の文字 4.5、大きい文字（24px 以上）・図形・枠 3 */
+const MAIN = 7;
+const TEXT = 4.5;
+const LARGE = 3;
+
+/** 文字（または図形）の色・背景の色・基準。色や組み合わせを足したらここにも足す */
+const PAIRS: [fg: string, bg: string, min: number][] = [
+	['color-text', 'color-bg', MAIN],
+	['color-text', 'color-surface-1', MAIN],
+	['color-text', 'color-surface-2', MAIN]
+];
+
+const vars = parseColorVars(readFileSync(new URL('./colors.css', import.meta.url), 'utf8'));
+
+test('コントラスト比の計算（白と黒は 21、同じ色は 1）', () => {
+	expect(contrastRatio('#fff', '#000')).toBeCloseTo(21);
+	expect(contrastRatio('#777777', '#777777')).toBe(1);
+	expect(contrastRatio('#767676', '#ffffff')).toBeGreaterThanOrEqual(4.5); // WCAG の境界の例
+});
+
+test.each(PAIRS)('%s と %s の組み合わせが基準 %d:1 を満たす', (fg, bg, min) => {
+	expect(vars[fg], `colors.css に --${fg} がない`).toBeDefined();
+	expect(vars[bg], `colors.css に --${bg} がない`).toBeDefined();
+	expect(contrastRatio(vars[fg], vars[bg])).toBeGreaterThanOrEqual(min);
+});
+
+test('colors.css の色はすべて PAIRS のどこかで検査されている', () => {
+	const used = new Set(PAIRS.flatMap(([fg, bg]) => [fg, bg]));
+	expect(Object.keys(vars).filter((v) => !used.has(v))).toEqual([]);
+});
+
+test('.svelte に色を直書きしていない（色は colors.css の変数から使う）', () => {
+	const src = fileURLToPath(new URL('../../', import.meta.url));
+	const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.svelte'));
+	const offenders = files.filter((f) =>
+		/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(readFileSync(join(src, f), 'utf8'))
+	);
+	expect(offenders).toEqual([]);
+});

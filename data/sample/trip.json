@@ -1,0 +1,56 @@
+{
+  "_note": "開発用のダミーデータ。画面の参考画像(docs/assets/reference-screen.png)に合わせた値。キロ程は仮。実マスタの形式が分かったら差し替える。",
+  "train": {
+    "trainNo": "2309G",
+    "destination": "亀山",
+    "formation": { "model": "313", "carCount": 2 }
+  },
+  "timetable": {
+    "trainNo": "2309G",
+    "version": 1,
+    "kilopostDirection": 1,
+    "stops": [
+      { "id": "tomidahama", "station": "富田浜", "kind": "pass", "arrival": null, "departure": 49035, "kilopost": 8200, "plannedTrack": "下本", "platform": null, "stopPosition": null },
+      { "id": "yokkaichi", "station": "四日市", "kind": "stop", "arrival": 49290, "departure": 49350, "kilopost": 14000, "plannedTrack": "上本", "platform": 4, "stopPosition": "all" },
+      { "id": "minami-yokkaichi", "station": "南四日市", "kind": "stop", "arrival": 49530, "departure": 49590, "kilopost": 16800, "plannedTrack": "下本", "platform": 1, "stopPosition": "all" },
+      { "id": "kawarada", "station": "河原田", "kind": "stop", "arrival": 49785, "departure": 49845, "kilopost": 24300, "plannedTrack": "下本", "platform": 1, "stopPosition": "all" },
+      { "id": "kawano", "station": "河曲", "kind": "stop", "arrival": 50040, "departure": 50100, "kilopost": 28400, "plannedTrack": "下本", "platform": 1, "stopPosition": "all" },
+      { "id": "kameyama", "station": "亀山", "kind": "stop", "arrival": 50295, "departure": null, "kilopost": 34100, "plannedTrack": "下本", "platform": 2, "stopPosition": "all" }
+    ]
+  },
+  "master": {
+    "stations": [
+      { "id": "nagoya", "name": "名古屋", "short": "名", "kilopost": 0 },
+      { "id": "tomidahama", "name": "富田浜", "short": "富", "kilopost": 8200 },
+      { "id": "yokkaichi", "name": "四日市", "short": "四", "kilopost": 14000 },
+      { "id": "minami-yokkaichi", "name": "南四日市", "short": "南", "kilopost": 16800 },
+      { "id": "kawarada", "name": "河原田", "short": "河", "kilopost": 24300 },
+      { "id": "kawano", "name": "河曲", "short": "曲", "kilopost": 28400 },
+      { "id": "kameyama", "name": "亀山", "short": "亀", "kilopost": 34100 }
+    ],
+    "sectionSpeeds": [
+      { "fromStationId": "nagoya", "toStationId": "kawarada", "kmh": 120 },
+      { "fromStationId": "kawarada", "toStationId": "kameyama", "kmh": 95 }
+    ],
+    "speedLimits": [
+      { "fromKilopost": 13500, "toKilopost": 13900, "kmh": 70, "temporary": false }
+    ],
+    "signals": [
+      { "kind": "home", "stationId": "yokkaichi", "kilopost": 13800 }
+    ],
+    "hazardZones": [
+      { "id": "hz-sample", "kind": "flood", "fromKilopost": 20000, "toKilopost": 21000 }
+    ],
+    "trackMappings": []
+  },
+  "notices": [
+    {
+      "id": "n-2001",
+      "number": 2001,
+      "kind": { "type": "trackChange", "stationId": "yokkaichi", "station": "四日市", "track": "下本" },
+      "issuedAt": "2026-06-22T04:05:00.000Z",
+      "status": "unacked"
+    }
+  ],
+  "position": { "kilopost": 13232, "accuracy": 5, "updatedAtMs": 0, "valid": true }
+}

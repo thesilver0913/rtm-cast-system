@@ -1,0 +1,211 @@
+// コア関数のテスト。Node 22.18 以上なら追加の設定なしで実行できる:
+//   npm test
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import {
+  clockSourceAt,
+  CLOCK_STALE_AFTER_MS,
+  displayedTrack,
+  distanceToFocus,
+  focusIndex,
+  formatClockHMS,
+  formatClockParts,
+  formatKilopost,
+  formatSegment,
+  formatStripTime,
+  hasPendingChange,
+  isApproaching,
+  nextHazardState,
+  segmentSeconds,
+  sortNotices,
+  validateTimetable,
+} from "./derive.ts";
+import { reduceClock, reduceTrip } from "./reduce.ts";
+import type { StopTime, TripState } from "./types.ts";
+
+const sample = JSON.parse(readFileSync(new URL("../../../data/sample/trip.json", import.meta.url), "utf8"));
+
+function initialState(): TripState {
+  return {
+    train: sample.train,
+    timetable: sample.timetable,
+    master: sample.master,
+    notices: sample.notices,
+    position: sample.position,
+    clock: { source: "server", offsetMs: 0, lastSyncedAtMs: 0 },
+    phase: "running",
+    actuals: [],
+    selectedNoticeId: null,
+    hazard: "outside",
+  };
+}
+
+// --- 整形 -------------------------------------------------------------------
+
+test("キロ程の整形", () => {
+  expect(formatKilopost(13232)).toBe("013 k 232 m");
+  expect(formatKilopost(5)).toBe("000 k 005 m");
+});
+
+test("時刻の整形（画面の表記）", () => {
+  expect(formatClockParts(49290)).toEqual({ hm: "13.41", sec: "30" }); // 13.41 30
+  expect(formatStripTime(49290)).toEqual({ min: ".41", sec: "30" }); // .41 30
+  expect(formatSegment(195)).toEqual({ min: "3", sec: "15" }); // 3 15
+  expect(formatClockParts(90600)).toEqual({ hm: "25.10", sec: "00" }); // 24時超
+});
+
+test("時計の整形（日本時間）", () => {
+  // 2026-06-22 04:08:03Z = 13:08:03 JST
+  const ms = Date.UTC(2026, 5, 22, 4, 8, 3);
+  expect(formatClockHMS(ms)).toEqual({ hm: "13:08", sec: "03" });
+});
+
+// --- 時刻表 -----------------------------------------------------------------
+
+test("駅間時分は画面の値と一致する", () => {
+  const s = sample.timetable.stops as StopTime[];
+  expect(segmentSeconds(s[0], s[1])).toBe(255); // 富田浜(通過) → 四日市: 4 15
+  expect(segmentSeconds(s[1], s[2])).toBe(180); // 四日市 → 南四日市: 3 00
+  expect(segmentSeconds(s[2], s[3])).toBe(195); // 南四日市 → 河原田: 3 15
+  expect(segmentSeconds(s[3], s[4])).toBe(195); // 河原田 → 河曲: 3 15
+});
+
+test("サンプルの時刻表は検証を通る", () => {
+  expect(validateTimetable(sample.timetable.stops)).toEqual([]);
+});
+
+test("参考画像の時刻（四日市の発 .46 30）は時刻の逆転として検出される", () => {
+  const stops: StopTime[] = JSON.parse(JSON.stringify(sample.timetable.stops));
+  stops[1].departure = 49590; // 13:46:30。次駅の着 13:45:30 より遅い
+  const codes = validateTimetable(stops).map((i) => i.code);
+  expect(codes.includes("time-reversal")).toBeTruthy();
+});
+
+// --- フォーカス駅 -------------------------------------------------------------
+
+test("フォーカス駅は現在位置より先の最初の停車駅（通過駅は飛ばす）", () => {
+  const tt = sample.timetable;
+  expect(tt.stops[focusIndex(tt, 13232)].id).toBe("yokkaichi");
+  expect(tt.stops[focusIndex(tt, 5000)].id).toBe("yokkaichi"); // 富田浜(通過)の手前でも四日市
+  expect(focusIndex(tt, 40000)).toBe(-1); // 終着を過ぎた
+});
+
+test("駅接近の判定", () => {
+  const tt = sample.timetable;
+  expect(distanceToFocus(tt, 13232)).toBe(768);
+  expect(isApproaching(tt, 13232)).toBe(false);
+  expect(isApproaching(tt, 13600)).toBe(true);
+});
+
+test("キロ程が減る方向の路線でもフォーカス駅を求められる", () => {
+  const tt = { ...sample.timetable, kilopostDirection: -1, stops: [...sample.timetable.stops].reverse() };
+  // キロ程が減る方向では、20000 m より小さいキロ程の駅が「先」。最初の停車駅は南四日市(16800)
+  expect(tt.stops[focusIndex(tt, 20000)].id).toBe("minami-yokkaichi");
+  expect(tt.stops[focusIndex(tt, 26000)].id).toBe("kawarada"); // 24300 が先
+});
+
+// --- 着線と通告 -----------------------------------------------------------------
+
+test("通告を選択しない限り、着線はダイヤの値のまま", () => {
+  const st = initialState();
+  const yokkaichi = st.timetable.stops[1];
+  expect(displayedTrack(yokkaichi, st.notices, null)).toEqual({
+    track: "上本",
+    highlighted: false,
+    noticeId: null,
+  });
+  expect(hasPendingChange(yokkaichi, st.notices)).toBe(true);
+});
+
+test("通告を選択すると、その駅の着線が通告の値でハイライトされる", () => {
+  const st = reduceTrip(initialState(), { type: "selectNotice", id: "n-2001" });
+  const yokkaichi = st.timetable.stops[1];
+  expect(displayedTrack(yokkaichi, st.notices, st.selectedNoticeId)).toEqual({
+    track: "下本",
+    highlighted: true,
+    noticeId: "n-2001",
+  });
+  // 他の駅には影響しない
+  const kawarada = st.timetable.stops[3];
+  expect(displayedTrack(kawarada, st.notices, st.selectedNoticeId).highlighted).toBe(false);
+});
+
+test("通告の並びは未受領が先頭", () => {
+  const base = sample.notices[0];
+  const list = sortNotices([
+    { ...base, id: "a", status: "acked", issuedAt: "2026-06-22T05:00:00.000Z" },
+    { ...base, id: "b", status: "unacked", issuedAt: "2026-06-22T03:00:00.000Z" },
+    { ...base, id: "c", status: "unacked", issuedAt: "2026-06-22T04:00:00.000Z" },
+  ]);
+  expect(list.map((n) => n.id)).toEqual(["c", "b", "a"]);
+});
+
+test("通告の受領は 未受領 → 送信中 → 受領済 の順にだけ進む", () => {
+  let st = initialState();
+  st = reduceTrip(st, { type: "ackConfirmed", id: "n-2001" }); // 順序違いは無視
+  expect(st.notices[0].status).toBe("unacked");
+  st = reduceTrip(st, { type: "ackNotice", id: "n-2001" });
+  expect(st.notices[0].status).toBe("acking");
+  st = reduceTrip(st, { type: "ackConfirmed", id: "n-2001" });
+  expect(st.notices[0].status).toBe("acked");
+});
+
+test("存在しない通告は選択できない", () => {
+  const st = initialState();
+  expect(reduceTrip(st, { type: "selectNotice", id: "nope" })).toBe(st);
+});
+
+// --- 走行フェーズ ---------------------------------------------------------------
+
+test("走行 → 接近 → 停車 → 発車 の遷移と実績の記録", () => {
+  let st = initialState();
+  expect(reduceTrip(st, { type: "arrive", atSec: 49295 })).toBe(st); // 接近前の停車は無効
+  st = reduceTrip(st, { type: "approach" });
+  expect(st.phase).toBe("approaching");
+  st = reduceTrip(st, { type: "arrive", atSec: 49295 });
+  expect(st.phase).toBe("stopped");
+  expect(st.actuals).toEqual([{ stationId: "yokkaichi", arrival: 49295, departure: null }]);
+  st = reduceTrip(st, { type: "depart", atSec: 49352 });
+  expect(st.phase).toBe("running");
+  expect(st.actuals).toEqual([{ stationId: "yokkaichi", arrival: 49295, departure: 49352 }]);
+});
+
+test("「戻る」は直前の実績記録を取り消す", () => {
+  let st = initialState();
+  st = reduceTrip(st, { type: "approach" });
+  st = reduceTrip(st, { type: "arrive", atSec: 49295 });
+  const stopped = st;
+  st = reduceTrip(st, { type: "undo" }); // 停車 → 接近、着の記録が消える
+  expect(st.phase).toBe("approaching");
+  expect(st.actuals).toEqual([]);
+
+  st = reduceTrip(stopped, { type: "depart", atSec: 49352 });
+  st = reduceTrip(st, { type: "undo" }); // 発車 → 停車、発の記録だけ消える
+  expect(st.phase).toBe("stopped");
+  expect(st.actuals).toEqual([{ stationId: "yokkaichi", arrival: 49295, departure: null }]);
+});
+
+// --- 時計 -----------------------------------------------------------------------
+
+test("時計は同期が途絶えると端末時計へ切り替わり、オフセットは保持される", () => {
+  let clock = reduceClock(
+    { source: "device", offsetMs: 0, lastSyncedAtMs: null },
+    { type: "sync", serverNowMs: 1_000_500, deviceNowMs: 1_000_000 },
+  );
+  expect(clock).toEqual({ source: "server", offsetMs: 500, lastSyncedAtMs: 1_000_000 });
+  expect(clockSourceAt(clock, 1_000_000 + CLOCK_STALE_AFTER_MS)).toBe("server");
+  expect(clockSourceAt(clock, 1_000_000 + CLOCK_STALE_AFTER_MS + 1)).toBe("device");
+  clock = reduceClock(clock, { type: "lost" });
+  expect(clock.source).toBe("device");
+  expect(clock.offsetMs).toBe(500);
+});
+
+// --- 浸水域 ---------------------------------------------------------------------
+
+test("浸水域のタグは境界でちらつかない", () => {
+  const zones = sample.master.hazardZones; // 20000〜21000
+  expect(nextHazardState("outside", 19990, zones)).toBe("outside");
+  expect(nextHazardState("outside", 20000, zones)).toBe("inside");
+  expect(nextHazardState("inside", 19990, zones)).toBe("inside"); // 幅の内側
+  expect(nextHazardState("inside", 19979, zones)).toBe("outside"); // 幅を超えて離れた
+});

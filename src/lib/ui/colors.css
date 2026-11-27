@@ -1,0 +1,11 @@
+/*
+ * 画面の色はすべてここで定義する。.svelte に色を直書きしない。
+ * 文字と背景の組み合わせは contrast.test.ts の PAIRS に登録して検査する。
+ * 色の意味は docs/spec.md の「デザイン言語」に従う（青・赤・橙・灰は M2 で足す）。
+ */
+:root {
+	--color-bg: #000000; /* 背景（純黒） */
+	--color-surface-1: #1c1c1e; /* 持ち上げた面 */
+	--color-surface-2: #2c2c2e; /* さらに持ち上げた面 */
+	--color-text: #ffffff; /* 主情報（白） */
+}

@@ -1,0 +1,219 @@
+// 導出値と表示用の整形。すべて純関数（副作用・現在時刻の参照なし）。
+// 数値の閾値は調整可能な定数として先頭にまとめる。値の根拠は docs/spec.md の「調整値」を参照。
+
+import type {
+  ClockState,
+  HazardState,
+  HazardZone,
+  Meters,
+  Notice,
+  SecondsOfDay,
+  StopTime,
+  Timetable,
+} from "./types.ts";
+
+/** 駅接近とみなす距離。仮の値。実機で調整する */
+export const APPROACH_DISTANCE_M: Meters = 500;
+/** 浸水域の境界でタグがちらつかないようにする幅。仮の値 */
+export const HAZARD_HYSTERESIS_M: Meters = 20;
+/** サーバー同期がこの時間途絶えたら端末時計へ切り替える。仮の値 */
+export const CLOCK_STALE_AFTER_MS = 10_000;
+
+// ---------------------------------------------------------------------------
+// 表示用の整形
+// ---------------------------------------------------------------------------
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const pad3 = (n: number) => String(n).padStart(3, "0");
+
+/** キロ程。13232 → "013 k 232 m" */
+export function formatKilopost(m: Meters): string {
+  const v = Math.max(0, Math.round(m));
+  return `${pad3(Math.floor(v / 1000))} k ${pad3(v % 1000)} m`;
+}
+
+/** 大きな時刻。48090 → { hm: "13.41", sec: "30" }（画面の「13.41 30」） */
+export function formatClockParts(sec: SecondsOfDay): { hm: string; sec: string } {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return { hm: `${h}.${pad2(m)}`, sec: pad2(sec % 60) };
+}
+
+/** 時刻表ストリップの時刻。48090 → { min: ".41", sec: "30" }（時は省略） */
+export function formatStripTime(sec: SecondsOfDay): { min: string; sec: string } {
+  const m = Math.floor((sec % 3600) / 60);
+  return { min: `.${pad2(m)}`, sec: pad2(sec % 60) };
+}
+
+/** 駅間時分。195 → { min: "3", sec: "15" }（画面の「3 15」） */
+export function formatSegment(sec: number): { min: string; sec: string } {
+  return { min: String(Math.floor(sec / 60)), sec: pad2(sec % 60) };
+}
+
+/** 時計の表示。サーバー時刻補正後の時刻を 13:08 03 の形に分ける */
+export function formatClockHMS(nowMs: number, timeZoneOffsetMin = 540): { hm: string; sec: string } {
+  const d = new Date(nowMs + timeZoneOffsetMin * 60_000);
+  return {
+    hm: `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`,
+    sec: pad2(d.getUTCSeconds()),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 時刻
+// ---------------------------------------------------------------------------
+
+/** 補正後の現在時刻(ms) = 端末時刻 + オフセット */
+export function correctedNowMs(clock: ClockState, deviceNowMs: number): number {
+  return deviceNowMs + clock.offsetMs;
+}
+
+/** 現在の取得元。同期が途絶えていたら "device"。オフセットは最後の値を保持する */
+export function clockSourceAt(clock: ClockState, deviceNowMs: number): "server" | "device" {
+  if (clock.source === "device" || clock.lastSyncedAtMs === null) return "device";
+  return deviceNowMs - clock.lastSyncedAtMs > CLOCK_STALE_AFTER_MS ? "device" : "server";
+}
+
+// ---------------------------------------------------------------------------
+// 時刻表
+// ---------------------------------------------------------------------------
+
+/**
+ * 駅間時分(秒) = 次駅の着時刻 − 前駅の発時刻。
+ * 前駅が通過駅なら、departure に入っている通過時刻を使う。どちらかが欠けていれば null。
+ */
+export function segmentSeconds(prev: StopTime, next: StopTime): number | null {
+  if (prev.departure === null || next.arrival === null) return null;
+  return next.arrival - prev.departure;
+}
+
+export interface TimetableIssue {
+  code: "arrival-after-departure" | "time-reversal" | "pass-has-arrival" | "stop-missing-arrival";
+  stationId: string;
+  message: string;
+}
+
+/**
+ * 受信した時刻表の整合性を検証する。
+ * 「発 ≧ 着」「次駅の着 ≧ 前駅の発」を満たさないものを返す。
+ * 返り値が空なら問題なし。問題があっても表示は止めず、警告として扱う。
+ */
+export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
+  const issues: TimetableIssue[] = [];
+  stops.forEach((s, i) => {
+    if (s.arrival !== null && s.departure !== null && s.arrival > s.departure) {
+      issues.push({
+        code: "arrival-after-departure",
+        stationId: s.id,
+        message: `${s.station}: 着が発より遅い`,
+      });
+    }
+    if (s.kind === "pass" && s.arrival !== null) {
+      issues.push({ code: "pass-has-arrival", stationId: s.id, message: `${s.station}: 通過駅に着時刻がある` });
+    }
+    if (s.kind === "stop" && s.arrival === null && i > 0) {
+      issues.push({ code: "stop-missing-arrival", stationId: s.id, message: `${s.station}: 停車駅に着時刻がない` });
+    }
+    if (i > 0) {
+      const gap = segmentSeconds(stops[i - 1], s);
+      if (gap !== null && gap < 0) {
+        issues.push({
+          code: "time-reversal",
+          stationId: s.id,
+          message: `${stops[i - 1].station}→${s.station}: 前駅の発より先に着いている`,
+        });
+      }
+    }
+  });
+  return issues;
+}
+
+// ---------------------------------------------------------------------------
+// 位置・フォーカス駅
+// ---------------------------------------------------------------------------
+
+/**
+ * フォーカス駅（次の停車駅）の添字。現在キロ程より進行方向にある最初の停車駅。
+ * 該当なし（終着を過ぎた等）は -1。
+ */
+export function focusIndex(tt: Timetable, kilopost: Meters): number {
+  return tt.stops.findIndex(
+    (s) => s.kind === "stop" && (s.kilopost - kilopost) * tt.kilopostDirection >= 0,
+  );
+}
+
+/** フォーカス駅までの残り距離(m)。フォーカス駅がなければ null */
+export function distanceToFocus(tt: Timetable, kilopost: Meters): Meters | null {
+  const i = focusIndex(tt, kilopost);
+  if (i < 0) return null;
+  return Math.abs(tt.stops[i].kilopost - kilopost);
+}
+
+/** 駅接近の判定 */
+export function isApproaching(tt: Timetable, kilopost: Meters, thresholdM = APPROACH_DISTANCE_M): boolean {
+  const d = distanceToFocus(tt, kilopost);
+  return d !== null && d <= thresholdM;
+}
+
+// ---------------------------------------------------------------------------
+// 着線の表示（通告）
+// ---------------------------------------------------------------------------
+
+export interface DisplayedTrack {
+  track: string;
+  /** 通告の値を表示しているとき true（ハイライトする） */
+  highlighted: boolean;
+  /** 表示の元になった通告。ダイヤの値のとき null */
+  noticeId: string | null;
+}
+
+/**
+ * 駅カードに出す着線。
+ * 選択中の通告がその駅の着線変更ならその値（ハイライト付き）、そうでなければダイヤの値。
+ * 通告を選択していない限り、未受領でもダイヤの値のまま。
+ */
+export function displayedTrack(stop: StopTime, notices: Notice[], selectedNoticeId: string | null): DisplayedTrack {
+  const selected = notices.find((n) => n.id === selectedNoticeId);
+  if (selected && selected.kind.type === "trackChange" && selected.kind.stationId === stop.id) {
+    return { track: selected.kind.track, highlighted: true, noticeId: selected.id };
+  }
+  return { track: stop.plannedTrack, highlighted: false, noticeId: null };
+}
+
+/** その駅に関わる通告があるか（駅カードに「変更あり」を出すかの判断に使う。表示は任意） */
+export function hasPendingChange(stop: StopTime, notices: Notice[]): boolean {
+  return notices.some(
+    (n) => n.status !== "acked" && n.kind.type === "trackChange" && n.kind.stationId === stop.id,
+  );
+}
+
+/** 通告の並び。未受領を先頭に、その中では新しい順 */
+export function sortNotices(notices: Notice[]): Notice[] {
+  const rank = (n: Notice) => (n.status === "unacked" ? 0 : n.status === "acking" ? 1 : 2);
+  return [...notices].sort(
+    (a, b) => rank(a) - rank(b) || Date.parse(b.issuedAt) - Date.parse(a.issuedAt),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 浸水域
+// ---------------------------------------------------------------------------
+
+const lo = (z: HazardZone) => Math.min(z.fromKilopost, z.toKilopost);
+const hi = (z: HazardZone) => Math.max(z.fromKilopost, z.toKilopost);
+
+/**
+ * 浸水域の状態。入るときは区間の内側、出るときは区間の外側へ margin だけ離れてから戻す。
+ * 境界付近で位置が揺れても、タグがちらつかない。
+ */
+export function nextHazardState(
+  prev: HazardState,
+  kilopost: Meters,
+  zones: HazardZone[],
+  marginM: Meters = HAZARD_HYSTERESIS_M,
+): HazardState {
+  const inside = zones.some((z) => kilopost >= lo(z) && kilopost <= hi(z));
+  if (prev === "outside") return inside ? "inside" : "outside";
+  const stillNear = zones.some((z) => kilopost >= lo(z) - marginM && kilopost <= hi(z) + marginM);
+  return stillNear ? "inside" : "outside";
+}
