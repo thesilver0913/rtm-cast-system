@@ -2,24 +2,36 @@
 
 順番に進める。各マイルストーンの「完了の条件」を満たしたら次へ。仕様は [spec.md](spec.md)、データ元は [data-sources.md](data-sources.md)。
 
-## M0 雛形
+## すべてのマイルストーンに共通する完了の条件
+
+各マイルストーンの条件に加えて、次を満たす（必須事項の詳細は `CLAUDE.md` の「制作の必須事項」）。
+
+- `npm test` と `npm run check` が通る。`npm test` には UI バインディングの検査（`src/ui-binding.test.ts`）とコントラストの検査（`src/lib/ui/contrast.test.ts`）が含まれる。
+- 画面部品を足したら、spec.md 6 章の「バインディング」の表に行があり、実装と合っている。
+- 色や文字と背景の組み合わせを足したら、`colors.css` と `contrast.test.ts` の `PAIRS` に入っている。
+- 文言・コメント・テスト名が日本語。ユーザーへの確認は質問カードで行った。
+- 画面を変えたら、開発サーバーの画面で `__checkTextInsets()` が空を返す（文字の余白の検査。ブラウザでしか測れないので `npm test` には入っていない）。
+
+## M0 雛形（済み）
 
 - SvelteKit + TypeScript の雛形をこのフォルダに作る。既存の `src/lib/core/`、`data/`、`docs/`、`CLAUDE.md` は残す（`npx sv create` の途中で上書きされないよう、別の場所に作ってから移すとよい）。
 - PWA の仕組みを入れる（`@vite-pwa/sveltekit` など）。manifest は縦向き固定、`display: standalone`。
 - テストは Vitest に移す。`src/lib/core/core.test.ts` は `node:test` で書いてあるので、`vitest` の `describe/it/expect` に書き換える（内容は変えない）。
-- 完了の条件: `npm run dev` で空の画面が開く。`npm test` で既存の 18 件が通る。型チェックが通る。
+- 完了の条件: `npm run dev` で空の画面が開く。`npm test` で既存のテスト（コア 18 件、oud2 14 件）が通る。型チェックが通る。
+- 実際: SvelteKit 3 / Svelte 5 / Vite 8。テストは `vitest` の `test/expect` に書き換えた（`describe` は使っていない）。SvelteKit では manifest のリンクと Service Worker の登録が自動で入らないので、`+layout.svelte` で出している。オフライン起動のため全ページを prerender する。adapter は仮の `adapter-auto`（配信先が決まったら M7 で差し替える）。アイコンは未作成（M7）。
 
-## M1 コアの確認
+## M1 コアの確認（済み）
 
 - `src/lib/core/` の型と関数を読み、仕様書と食い違いがないか確認する。食い違いがあれば、仕様書ではなくコードを直す前にユーザーへ確認する。
 - `TripState` を Svelte のストア（runes）で包み、`dispatch(cmd)` で `reduceTrip` を呼ぶ層を作る。
 - 完了の条件: コアに Svelte への依存が入っていない。ストアのテストがある。
+- 実際: 仕様との食い違いを 4 点確認して直した（発車済みの駅をフォーカス駅から外す、時計は端末時計から始める、spec.md の古い記述、`Train.webctcFormationId`）。位置の更新は純関数 `applyPosition`（接近・浸水域・測位不可）にまとめた。ストアは `src/lib/state/trip.svelte.ts`。コアの純粋さは `ui-binding.test.ts` で検査する。node 環境の Vitest では Svelte がサーバー向けにコンパイルされ `$effect` が動かないので、購読（再描画）は M2 の画面で確かめる。
 
 ## M2 静的な画面（サンプルデータで）（済み）
 
 - 参考画面（`docs/assets/reference-screen.png`）と同じ見た目を、`data/sample/trip.json` で再現する。
 - 部品: `HeaderBar`、`NoticeStrip`/`NoticeCard`、`ContextBar`、`TimetableStrip`、`PerspectiveLane`/`StationCard`、`RouteDiagram`、`ActionBar`。構造は spec.md の「画面構造」。
-- 色・角丸・文字は spec.md の「デザイン言語」に従う。色は CSS 変数に切り出す。
+- 色・角丸・文字は spec.md の「デザイン言語」に従う。色は `src/lib/ui/colors.css` の CSS 変数に切り出し、文字と背景の組み合わせを `contrast.test.ts` の `PAIRS` に登録する。
 - 完了の条件: iPad 縦（820×1180）の表示が参考画面と並べて見比べられる。フォーカス駅・通過駅・未受領バッジの各状態が出る。
 - 実際: 部品は `src/lib/ui/`。サンプルの読み込みは仮の `src/lib/sample.ts`（M4 で `MasterSource` に置き換える）。速度制限標の導出 `upcomingSpeedLimit` と、ボタンの有効・無効に使う `TripStore.can` を足した。開発時はコンソールの `__trip` から `updatePosition` や `dispatch` を呼べ、接近・停車・発車・浸水域・測位不可・通告の選択で画面が描き直されることを確かめた（M1 の残り）。ボタンにはまだ操作を付けていない（M3）。参考画面との違い: 停車ボタンは接近前なので無効（灰色）で出る。四日市の発はサンプルの値（.42 30）。分岐記号は分岐のマスタがないので停車駅のキロ程に描いている。
 

@@ -41,6 +41,8 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 浸水域の境界の幅 | 20 m | 仮の値（`HAZARD_HYSTERESIS_M`） |
 | 同期途絶の判定 | 10 秒 | 仮の値（`CLOCK_STALE_AFTER_MS`） |
 | 停車ボタンが有効な状態 | 停車駅接近中のみ | 駅の外での誤記録を防ぐため |
+| 浸水域内のタグの色 | 橙（黒い文字） | 赤は未受領（要対応）の意味に取っておくため |
+| 略図の分岐記号の位置 | 停車駅のキロ程（仮） | 分岐のマスタがないため。実マスタを入れる M4 で見直す |
 
 ## 2. デザイン言語
 
@@ -50,6 +52,7 @@ iPadOS（Apple HIG）のダークモードを土台に、車載・航空 HMI の
 - 色の意味を固定する。青は主操作・停車・選択、赤は未受領（要対応）、橙は補助属性（停止位置）、灰は通過・非活性、白は主情報。
 - 角丸の連続曲線。フォーカス中のカードは青の太枠。
 - 文字は Noto Sans JP（`@fontsource-variable/noto-sans-jp` で自前配信）。数字も同じ書体で、等幅（`font-variant-numeric: tabular-nums`）。
+- 箱の中の文字は、見た目の上下（左右対称の箱では左右も）を揃える。文字の箱は `text-box: trim-both cap alphabetic` で字の高さに切り詰め、padding を見た目の余白にする。
 - 時刻の記法は「時.分 秒」。秒だけ小さく添える（例 `13.41 30`）。時刻表ストリップは分と秒だけ（例 `.41 30`）。
 - 標識は実物の形を写す。番線は赤縁の白い菱形、速度制限は白地に黒の数字。
 - 装飾目的の要素は足さない。絵文字は使わない。アイコンは SF Symbols 調の線画（自作 SVG）。
@@ -139,9 +142,9 @@ stateDiagram-v2
 stateDiagram-v2
   direction LR
   state "時計の取得元" as clk {
-    [*] --> server
+    [*] --> device: 起動（最初の同期まで端末時計）
+    device --> server: 同期（sync）
     server --> device: 同期途絶（lost）
-    device --> server: 再同期（sync）
   }
 ```
 
@@ -165,7 +168,7 @@ stateDiagram-v2
 | 導出値 | 計算 |
 |---|---|
 | 駅間時分 | 次駅の着 − 前駅の発。前駅が通過駅なら通過時刻（`departure` に入れる）を使う |
-| フォーカス駅 | 現在キロ程より進行方向にある最初の停車駅（通過駅は飛ばす） |
+| フォーカス駅 | 現在キロ程より進行方向にある最初の停車駅（通過駅と発車済みの駅は飛ばす） |
 | 駅接近 | フォーカス駅までの距離 ≦ 500 m |
 | 表示する着線 | 選択中の通告がその駅の着線変更ならその値（ハイライト）、なければダイヤの値 |
 | 浸水域タグ | 現在キロ程が浸水区間内か。境界はヒステリシス |
@@ -177,7 +180,7 @@ stateDiagram-v2
 
 ## 6. バインディング
 
-表示は読み取り専用。操作はコマンドとして `reduceTrip` に渡す。
+表示は読み取り専用。状態は `TripStore`（`src/lib/state/trip.svelte.ts`）が持つ。画面の操作は `dispatch(Command)` で `reduceTrip` に渡す。アダプタは位置を `updatePosition`（コアの `applyPosition`。接近の判定、浸水域タグ、測位不可のときのキロ程の据え置き）で、時計を `updateClock` で渡す。
 
 ```
 [ダイヤ・マスタ] [通告] [位置・時計] ──▶ TripState（単一の状態）──▶ 各画面部品（購読）
@@ -185,15 +188,20 @@ stateDiagram-v2
                           [停車/発車][戻る][通告タップ] ─┘（Command → 状態遷移）
 ```
 
+部品は `src/lib/ui/`、組み立ては `src/routes/+page.svelte`。
+
 | 部品 | 束縛先 | 更新 |
 |---|---|---|
-| 時計 | `clock` | 1 Hz（秒の部分だけ再描画） |
-| キロ程・現在位置矢印 | `position` | 約 1 Hz（補間で滑らかに） |
-| ストリップ・レーン・略図 | `timetable`、フォーカス駅 | フォーカス駅が変わったとき |
-| 通告カード | `notices`、`selectedNoticeId` | push 受信時、タップ時 |
-| 速度制限標 | `master.speedLimits` | マスタ更新時 |
-| 浸水域タグ | `position`、`master.hazardZones` | 位置更新時 |
-| 停車/発車ボタン | `phase` | 状態遷移時 |
+| ヘッダー（`HeaderBar`） | `train`、`master.sectionSpeeds`、`master.stations`（略称） | マスタ更新時 |
+| 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId` | push 受信時、タップ時 |
+| 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
+| 浸水域タグ（`ContextBar`） | `hazard`（`applyPosition` が `position` と `master.hazardZones` から更新） | 位置更新時 |
+| ストリップ（`TimetableStrip`） | `timetable`、フォーカス駅（`focusIndex`）、駅間時分（`segmentSeconds`） | フォーカス駅が変わったとき |
+| レーン（`PerspectiveLane`/`StationCard`） | `timetable`、フォーカス駅、着線（`displayedTrack`：`notices`、`selectedNoticeId`） | フォーカス駅・選択が変わったとき |
+| 速度制限標（`PerspectiveLane`） | `master.speedLimits`、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
+| 略図（`RouteDiagram`） | `position`、`master.signals`、`timetable`（分岐記号は仮に停車駅のキロ程） | 位置更新時 |
+| 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに読む | 1 Hz（秒の部分だけ再描画） |
+| 停車/発車・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)` | 状態遷移時 |
 
 ## 7. 外部とのつなぎ方
 
@@ -204,7 +212,7 @@ stateDiagram-v2
 | `MasterSource` | 時刻表・駅・速度制限などのマスタを `Timetable` と `Master` で返す | oud2 は実装済み。キロ程などは別入力 |
 | `LiveSource` | 列車の位置・編成・在線を返す（WebCTC） | `docs/webctc-api.md` に沿って実装する（ポーリング中心） |
 | `NoticeSource` | 通告の受信と受領の送信 | 自前のバックエンド（WebCTC と同じマシン、Node + SQLite が第一候補）。指令側の画面は同じアプリの `/dispatch`（`docs/tasks.md` の M6、M6b） |
-| `ClockSource` | サーバー時刻の取得 | 自前または WebCTC。要確認 |
+| `ClockSource` | サーバー時刻の取得 | 自前（WebCTC は時刻を返さない） |
 
 PWA の条件: HTTPS が必須（WebCTC は SSL を扱わないので cloudflared などのプロキシを使う）。WebCTC とオリジンが異なると CORS の問題が出るので、リバースプロキシで同一オリジンにするのが安全。
 
@@ -212,9 +220,8 @@ PWA の条件: HTTPS が必須（WebCTC は SSL を扱わないので cloudflare
 
 | 項目 | 内容 |
 |---|---|
-| 列車番号の取得 | ダイヤ・キロ程・番号の運用は決定済み（`docs/oud2-format.md`）。WebCTC が編成のエンティティ名を返すかが未確認 |
-| 信号の現示 | 画面は「場」の記号（位置）だけを出す。現示は取得しない（決定） |
 | 行路の取り出し | oud2 の運用欄（`Operation*`）から行路の並びを作る。書式の意味は推測なので、ユーザーが実例で確認してから実装する（`docs/oud2-format.md`） |
+| 信号の現示 | 画面は「場」の記号（位置）だけを出す。現示は取得しない（決定） |
 | 通告の種類 | 着線変更と自由文は決定済み。徐行・運転停止などを足すか未決 |
 | 時刻の基準 | 実時間かゲーム内時間か。実時間で進めているが、ゲーム内時間を使う場合は変更が必要 |
 | 通告タップの操作 | 選択のハイライトと確認ダイアログを同時に出す解釈で実装した。ダイアログを閉じたとき、選択状態を残すかは要確認（既定は残す） |
