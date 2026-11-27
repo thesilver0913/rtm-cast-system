@@ -21,15 +21,23 @@ src/lib/core/    型定義と純関数。フレームワーク非依存。テス
   types.ts       型（TripState、Command など）
   derive.ts      導出値と表示用の整形（駅間時分、フォーカス駅、着線、浸水域、時計）
   reduce.ts      コマンドによる状態遷移
-  core.test.ts   テスト（node:test）
+  core.test.ts   テスト
+src/lib/adapters/oud2/  .oud2 の読み取りと変換
+src/lib/state/   TripStore（runes で TripState を持ち、dispatch を受ける）
+src/lib/ui/      色の CSS 変数（colors.css）とコントラストの検査
+src/routes/      画面（SvelteKit）
+src/ui-binding.test.ts  UI バインディングの検査
+data/master/     実マスタ（.oud2、kiloposts.csv）
 data/sample/     開発用のダミーデータ（参考画面に合わせた値。キロ程は仮）
 docs/            仕様・データ一覧・タスク・画像資料
 ```
 
 ## コマンド
 
-- コアのテスト: `node --test "src/lib/core/*.test.ts"`（Node 22.18 以上。追加の設定は不要）
-- M0 以降は `npm test`（Vitest）、`npm run dev`、型チェックを使う。
+- テスト: `npm test`（Vitest。コア・oud2・UI バインディング・コントラストの検査を含む）
+- 型チェック: `npm run check`
+- 開発サーバー: `npm run dev`（`.claude/launch.json` の `dev`）
+- ビルド: `npm run build`（Service Worker と manifest も出る）
 
 ## 守ること
 
@@ -49,8 +57,15 @@ docs/            仕様・データ一覧・タスク・画像資料
 - 通告の種類（着線変更と自由文のほかに、徐行・運転停止などを足すか）。バックエンドの置き場と指令側の画面は決定済み（`docs/tasks.md` の M6、M6b）。
 - 通告タップ後に確認ダイアログを閉じたとき、選択状態を残すか（既定は残す）。
 
-## 作業の約束
+## 制作の必須事項
 
-- 返答・コミットメッセージ・ドキュメントは日本語。
+どのマイルストーンでも省かない。満たさない変更は完了にしない。
+
+1. **UI バインディングの徹底と検査**。画面部品は `TripState`（と導出値）を読むだけ。書き換えは `dispatch(Command)` だけで行う。`.svelte` から `core/reduce` を直接呼ばない、状態へ代入しない、`fetch` や `WebSocket` で直接データを取らない（アダプタを通す）。自動の検査は `src/ui-binding.test.ts`（`npm test` に含まれる）。部品を足したら spec.md 6 章の「バインディング」の表にも行を足し、表と実装が合っているかを目で確かめる。
+2. **コントラストの考慮と検査**。色はすべて `src/lib/ui/colors.css` の CSS 変数から使い、`.svelte` に色を直書きしない。文字色と背景色の組み合わせは `src/lib/ui/contrast.test.ts` の `PAIRS` に登録し、比率を検査する。基準は、主情報（白）が 7:1 以上、その他の文字が 4.5:1 以上、大きい文字（24px 以上）・図形・枠が 3:1 以上。色や組み合わせを足したら `PAIRS` にも足す。
+3. **日本語**。返答、ユーザーへの質問、コミットメッセージ、ドキュメント、コードのコメント、テスト名、画面の文言は日本語。識別子と技術用語は元のまま。
+4. **質問はカードで**。ユーザーに判断を求めるときは、選択肢つきの質問カード（AskUserQuestion）で出す。本文に質問を並べて終わらせない。おすすめがあれば先頭の選択肢にする。
+
+## 作業の約束
 - サンプルデータ・クレジットに本名を出さない。必要なら活動名「葛城ひなた」を使う。
 - 仕様と食い違うコードを見つけたら、直す前にユーザーへ確認する。仕様を変えたら `docs/spec.md` も同じ変更に含める。
