@@ -20,13 +20,13 @@ export interface Formation {
 }
 
 export interface Train {
-  /** 列車番号。例 "2309G"。WebCTC では先頭車の CustomName に相当する見込み（要確認） */
+  /** 列車番号。例 "2309G"。WebCTC の TrainData.name（RTM の編成の名前欄）と同じ値 */
   trainNo: string;
   /** 終着駅の駅名。例 "亀山" */
   destination: string;
   formation: Formation;
-  /** WebCTC の列車 uuid。突き合わせに使う */
-  webctcUuid?: string;
+  /** WebCTC の編成 ID（FormationData.id）。突き合わせに使う */
+  webctcFormationId?: string;
 }
 
 export type StopKind = "stop" | "pass";

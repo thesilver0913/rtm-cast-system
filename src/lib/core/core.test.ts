@@ -20,7 +20,7 @@ import {
   sortNotices,
   validateTimetable,
 } from "./derive.ts";
-import { reduceClock, reduceTrip } from "./reduce.ts";
+import { applyPosition, reduceClock, reduceTrip } from "./reduce.ts";
 import type { StopTime, TripState } from "./types.ts";
 
 const sample = JSON.parse(readFileSync(new URL("../../../data/sample/trip.json", import.meta.url), "utf8"));
@@ -32,7 +32,7 @@ function initialState(): TripState {
     master: sample.master,
     notices: sample.notices,
     position: sample.position,
-    clock: { source: "server", offsetMs: 0, lastSyncedAtMs: 0 },
+    clock: { source: "device", offsetMs: 0, lastSyncedAtMs: null },
     phase: "running",
     actuals: [],
     selectedNoticeId: null,
@@ -183,6 +183,42 @@ test("「戻る」は直前の実績記録を取り消す", () => {
   st = reduceTrip(st, { type: "undo" }); // 発車 → 停車、発の記録だけ消える
   expect(st.phase).toBe("stopped");
   expect(st.actuals).toEqual([{ stationId: "yokkaichi", arrival: 49295, departure: null }]);
+});
+
+test("発車した駅はフォーカス駅から外れ、手前で停まっていても再び接近にならない", () => {
+  let st: TripState = { ...initialState(), position: { ...initialState().position, kilopost: 13900 } }; // 四日市(14000)の 100 m 手前
+  st = reduceTrip(st, { type: "approach" });
+  st = reduceTrip(st, { type: "arrive", atSec: 49295 });
+  st = reduceTrip(st, { type: "depart", atSec: 49352 });
+  expect(st.timetable.stops[focusIndex(st.timetable, 13900, st.actuals)].id).toBe("minami-yokkaichi");
+  st = applyPosition(st, { kilopost: 13950, accuracy: 5, updatedAtMs: 1, valid: true });
+  expect(st.phase).toBe("running");
+  st = reduceTrip(st, { type: "undo" }); // 発車を取り消すと四日市に戻る
+  expect(st.timetable.stops[focusIndex(st.timetable, 13950, st.actuals)].id).toBe("yokkaichi");
+});
+
+// --- 位置の更新 -------------------------------------------------------------------
+
+test("位置の更新で、停車駅に近づくと接近になり、浸水域のタグも変わる", () => {
+  const pos = (kilopost: number, valid = true) => ({ kilopost, accuracy: 5, updatedAtMs: kilopost, valid });
+  let st = applyPosition(initialState(), pos(13232));
+  expect(st.phase).toBe("running");
+  st = applyPosition(st, pos(13600)); // 四日市まで 400 m
+  expect(st.phase).toBe("approaching");
+
+  st = applyPosition({ ...initialState(), phase: "stopped" }, pos(13600));
+  expect(st.phase).toBe("stopped"); // 停車中は接近に戻さない
+
+  st = applyPosition(initialState(), pos(20500));
+  expect(st.hazard).toBe("inside");
+  st = applyPosition(st, pos(19990));
+  expect(st.hazard).toBe("inside"); // 境界の幅の内側
+});
+
+test("測位不可のときはキロ程を据え置き、フォーカス駅を保持する", () => {
+  const st = applyPosition(initialState(), { kilopost: 0, accuracy: 0, updatedAtMs: 99, valid: false });
+  expect(st.position).toEqual({ kilopost: 13232, accuracy: 5, updatedAtMs: 99, valid: false });
+  expect(st.phase).toBe("running");
 });
 
 // --- 時計 -----------------------------------------------------------------------

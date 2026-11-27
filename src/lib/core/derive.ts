@@ -2,6 +2,7 @@
 // 数値の閾値は調整可能な定数として先頭にまとめる。値の根拠は docs/spec.md の「調整値」を参照。
 
 import type {
+  Actual,
   ClockState,
   HazardState,
   HazardZone,
@@ -134,24 +135,31 @@ export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
 
 /**
  * フォーカス駅（次の停車駅）の添字。現在キロ程より進行方向にある最初の停車駅。
+ * 発の実績がある駅（発車済み）は飛ばす。停止位置が駅のキロ程の手前でも、発車した駅に戻らないため。
  * 該当なし（終着を過ぎた等）は -1。
  */
-export function focusIndex(tt: Timetable, kilopost: Meters): number {
+export function focusIndex(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): number {
+  const departed = new Set(actuals.filter((a) => a.departure !== null).map((a) => a.stationId));
   return tt.stops.findIndex(
-    (s) => s.kind === "stop" && (s.kilopost - kilopost) * tt.kilopostDirection >= 0,
+    (s) => s.kind === "stop" && !departed.has(s.id) && (s.kilopost - kilopost) * tt.kilopostDirection >= 0,
   );
 }
 
 /** フォーカス駅までの残り距離(m)。フォーカス駅がなければ null */
-export function distanceToFocus(tt: Timetable, kilopost: Meters): Meters | null {
-  const i = focusIndex(tt, kilopost);
+export function distanceToFocus(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): Meters | null {
+  const i = focusIndex(tt, kilopost, actuals);
   if (i < 0) return null;
   return Math.abs(tt.stops[i].kilopost - kilopost);
 }
 
 /** 駅接近の判定 */
-export function isApproaching(tt: Timetable, kilopost: Meters, thresholdM = APPROACH_DISTANCE_M): boolean {
-  const d = distanceToFocus(tt, kilopost);
+export function isApproaching(
+  tt: Timetable,
+  kilopost: Meters,
+  actuals: Actual[] = [],
+  thresholdM = APPROACH_DISTANCE_M,
+): boolean {
+  const d = distanceToFocus(tt, kilopost, actuals);
   return d !== null && d <= thresholdM;
 }
 

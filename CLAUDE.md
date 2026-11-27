@@ -23,6 +23,7 @@ src/lib/core/    型定義と純関数。フレームワーク非依存。テス
   reduce.ts      コマンドによる状態遷移
   core.test.ts   テスト
 src/lib/adapters/oud2/  .oud2 の読み取りと変換
+src/lib/state/   TripStore（runes で TripState を持ち、dispatch を受ける）
 src/lib/ui/      色の CSS 変数（colors.css）とコントラストの検査
 src/routes/      画面（SvelteKit）
 src/ui-binding.test.ts  UI バインディングの検査

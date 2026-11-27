@@ -39,8 +39,8 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.{test,spec}.{js,ts}'],
-					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+					// node 環境では Svelte がサーバー向けにコンパイルされ、$effect は動かない。購読は画面で確かめる
+					include: ['src/**/*.{test,spec}.{js,ts}']
 				}
 			}
 		]

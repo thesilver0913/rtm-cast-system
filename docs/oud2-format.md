@@ -91,7 +91,7 @@ Rosen.                       路線
 ## 使うダイヤ・キロ程・列車番号の対応（確定）
 
 - キロ程: ユーザーが手で表を作る。`data/master/kiloposts.csv`（駅名,キロ程(m)。空欄を埋める）を読み、`ConvertOptions.kiloposts` に渡す。読み込み処理は未実装。
-- 列車番号: RTM の編成ごとのエンティティ名（`no_name` と表示される欄）に、oud2 の `Ressyabangou` と同じ列車番号を入れる運用。その欄は WebCTC の `TrainData.name` で取れる（WebCTC の Web 画面に出ることを確認済み。`docs/webctc-api.md`）。
+- 列車番号: RTM の編成ごとのエンティティ名（`no_name` と表示される欄）に、oud2 の `Ressyabangou` と同じ列車番号を入れる運用。WebCTC の `getTrainName` などでその欄を取れるかは未確認。
 
 ## ダイヤの指定方法
 

@@ -1,0 +1,35 @@
+// TripState を Svelte の runes で包む層。状態の書き換えはここを通る。
+// 画面は state を読むだけで、操作は dispatch(Command) で渡す。
+// アダプタ（位置・時計）は updatePosition / updateClock で渡す。
+
+import { applyPosition, reduceClock, reduceTrip, type ClockEvent } from '../core/reduce.ts';
+import type { ClockState, Command, Position, TripState } from '../core/types.ts';
+
+/** 起動時の時計。最初の同期までは端末時計（docs/spec.md の状態遷移） */
+export const INITIAL_CLOCK: ClockState = { source: 'device', offsetMs: 0, lastSyncedAtMs: null };
+
+export class TripStore {
+	// 不変更新なので、深い追跡はせず参照の差し替えだけを見る
+	#state = $state.raw() as TripState;
+
+	constructor(initial: TripState) {
+		this.#state = initial;
+	}
+
+	get state(): TripState {
+		return this.#state;
+	}
+
+	dispatch = (cmd: Command): void => {
+		this.#state = reduceTrip(this.#state, cmd);
+	};
+
+	updatePosition = (position: Position): void => {
+		this.#state = applyPosition(this.#state, position);
+	};
+
+	updateClock = (ev: ClockEvent): void => {
+		const clock = reduceClock(this.#state.clock, ev);
+		if (clock !== this.#state.clock) this.#state = { ...this.#state, clock };
+	};
+}

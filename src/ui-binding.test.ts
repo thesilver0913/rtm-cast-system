@@ -26,6 +26,18 @@ test.each(RULES)('%s', (_rule, pattern) => {
 	expect(svelteFiles.filter(({ code }) => pattern.test(code)).map(({ file }) => file)).toEqual([]);
 });
 
+test('コアは純関数（Svelte・DOM・現在時刻を参照しない）', () => {
+	const core = join(src, 'lib/core');
+	const offenders = readdirSync(core)
+		.filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+		.filter((f) =>
+			/from\s+['"]svelte|\$state|\$derived|\$effect|\b(window|document|localStorage)\b|Date\.now\(|new Date\(\)|performance\.now\(/.test(
+				readFileSync(join(core, f), 'utf8')
+			)
+		);
+	expect(offenders).toEqual([]);
+});
+
 test('検査の形が違反を見つけられる', () => {
 	const samples = [
 		"import { reduceTrip } from '#lib/core/reduce';",

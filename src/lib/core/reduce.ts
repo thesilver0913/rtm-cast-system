@@ -2,8 +2,8 @@
 // 画面は TripState を読むだけで、操作は Command として reduceTrip に渡す。
 // 状態遷移の図は docs/spec.md の「状態遷移」を参照。
 
-import { focusIndex } from "./derive.ts";
-import type { Actual, ClockState, Command, Notice, NoticeStatus, TripState } from "./types.ts";
+import { focusIndex, isApproaching, nextHazardState } from "./derive.ts";
+import type { Actual, ClockState, Command, Notice, NoticeStatus, Position, TripState } from "./types.ts";
 
 /** 状態が変わらないコマンドは、元の state をそのまま返す（参照が同じ） */
 export function reduceTrip(state: TripState, cmd: Command): TripState {
@@ -14,7 +14,7 @@ export function reduceTrip(state: TripState, cmd: Command): TripState {
     case "arrive": {
       // 「停車」は停車駅接近中のみ有効。フォーカス駅の着実績を記録する。
       if (state.phase !== "approaching") return state;
-      const i = focusIndex(state.timetable, state.position.kilopost);
+      const i = focusIndex(state.timetable, state.position.kilopost, state.actuals);
       if (i < 0) return state;
       const stationId = state.timetable.stops[i].id;
       const actual: Actual = { stationId, arrival: cmd.atSec, departure: null };
@@ -59,6 +59,24 @@ export function reduceTrip(state: TripState, cmd: Command): TripState {
     case "ackConfirmed":
       return setNoticeStatus(state, cmd.id, "acking", "acked");
   }
+}
+
+/**
+ * 位置の更新（アダプタから）。浸水域タグを更新し、走行中に停車駅へ近づいたら接近にする。
+ * 測位不可のときはキロ程を据え置く（フォーカス駅は直前の値を保持する）。
+ */
+export function applyPosition(state: TripState, position: Position): TripState {
+  if (!position.valid) {
+    return { ...state, position: { ...state.position, valid: false, updatedAtMs: position.updatedAtMs } };
+  }
+  const next: TripState = {
+    ...state,
+    position,
+    hazard: nextHazardState(state.hazard, position.kilopost, state.master.hazardZones),
+  };
+  return next.phase === "running" && isApproaching(next.timetable, position.kilopost, next.actuals)
+    ? reduceTrip(next, { type: "approach" })
+    : next;
 }
 
 function setNoticeStatus(state: TripState, id: string, from: NoticeStatus, to: NoticeStatus): TripState {
