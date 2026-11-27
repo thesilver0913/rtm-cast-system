@@ -15,7 +15,7 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 形態 | PWA。HTTPS で配信し、Service Worker でマスタと画面をキャッシュする |
 | フロントエンド | SvelteKit + TypeScript |
 | データ元 | WebCTC（REST / WebSocket）と、自前のマスタ・バックエンド |
-| 時刻表などのマスタ | OuDiaSecond の `.oud2`（`data/master/`）を使う。アダプタ `adapters/oud2` で読む。形式は `docs/oud2-format.md` |
+| 時刻表などのマスタ | ダイヤの JSON と自前の CSV（`static/master/`）を、起動時にサーバーの `/master/` から取る（`adapters/master-source.ts`）。ダイヤ改正はファイルの差し替えで済む。形式は `docs/data-sources.md` |
 | 列車番号の右の「313」 | 使用する列車の形式名（`Formation.model`）。`aria-label` は「形式313」 |
 | 駅カードの菱形 | 編成両数ごとの停止位置目標（番線ではない）。駅（と着線）×編成両数の自前マスタ（`Master.stopTargets`）にあればその値、なければ編成両数。`aria-label` は「停止位置目標 4」 |
 | 番線 | 画面には出さない（着線で足りる）。oud2 から読んだ `StopTime.platform` は保持する |
@@ -100,7 +100,7 @@ Screen（iPad 縦、黒背景）
 ### 3.1 起動時の行路選択と列車番号のすり合わせ
 
 1. 起動すると行路の選択画面が出る。一覧は行路名（ダイヤの JSON の `work` のキー、例 `桜03S`）、始発〜終着、列車の本数。
-2. 行路を選ぶと、その行路の列車番号の並びが決まる（マスタ）。
+2. 行路を選ぶと、その行路の列車番号の並びが決まる（マスタ）。列車を選ぶと運転の画面に入る（M4。WebCTC との突き合わせまでは手で選ぶ）。ヘッダーの列車番号を押すと選び直せる。
 3. WebCTC の `/api/trains` から、`name`（RTM の編成の名前欄）が並びのどれかに一致する車両を自車にする。同じ番号が複数あるときは、`driver` が端末に覚えさせた Minecraft ID と一致するものにする。ID は初回に入力する。
 4. 折り返しなどで運転士が RTM 側で名前を書き換えたら、`name` の変化を検知し、行路の次の番号なら自動で次の列車に切り替える。
 5. 一致しないとき（行路にない番号、車両が見つからない）は、「WebCTC: 7003 / 行路: 7001」のように食い違いを画面に出し、手動で選べるようにする。黙って別の列車に合わせない。
@@ -113,10 +113,10 @@ Screen（iPad 縦、黒背景）
 stateDiagram-v2
   direction LR
   state "走行フェーズ" as run {
-    [*] --> running
+    [*] --> stopped: 列車を選ぶ（始発駅に停車中。着の実績は空）
     running --> approaching: approach（駅に接近）
     approaching --> stopped: arrive（停車ボタン）/ 着の実績を記録
-    stopped --> approaching: undo（戻る）/ 着の実績を消す
+    stopped --> approaching: undo（戻る）/ 着の実績を消す（始発駅では何もしない）
     stopped --> running: depart（発車ボタン）/ 発の実績を記録
     running --> stopped: undo（戻る）/ 発の実績だけ消す
   }
@@ -192,11 +192,12 @@ stateDiagram-v2
                           [停車/発車][戻る][通告タップ] ─┘（Command → 状態遷移）
 ```
 
-部品は `src/lib/ui/`、組み立ては `src/lib/ui/TripScreen.svelte`（`TripStore` を受け取る）。データの入口はルートで決める（`/` はサンプル、`/dev/master` は実マスタの試し描画）。
+部品は `src/lib/ui/`、組み立ては `src/lib/ui/TripScreen.svelte`（`TripStore` を受け取る）。データの入口はルートで決める（`/` は本番で、`MasterSource` から行路を選んで運転の画面に入る。`/dev/sample` は参考画面に合わせたサンプル）。
 
 | 部品 | 束縛先 | 更新 |
 |---|---|---|
-| ヘッダー（`HeaderBar`） | `train`、区間速度（`sectionSpeedRows`：`master.speedLimits` の区間、`master.stations` の略称、`position`） | 位置更新時 |
+| 行路の選択（`WorkPicker`） | `MasterSource` の行路の一覧（行路名、始発〜終着、本数）と列車の一覧（列車番号、発時刻、始発〜終着）、運転中の行路と列車。列車を選ぶとルートが新しい `TripStore` を作る | 起動時、列車番号のタップ時 |
+| ヘッダー（`HeaderBar`） | `train`。列車番号を押すと行路の選択に戻る（`ontrain`）。区間速度（`sectionSpeedRows`：`master.speedLimits` の区間、`master.stations` の略称、`position`） | 位置更新時 |
 | 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId`。タップは `TripScreen` が `selectNotice` を dispatch し、未受領なら確認ダイアログを出す。選択中のカードをもう一度タップすると `selectNotice(null)` | push 受信時、タップ時 |
 | 受領の確認ダイアログ（`AckDialog`） | 確認中の通告（`TripScreen` の画面だけの一時状態。未受領のときだけ出す）。「受領」で `ackNotice` を dispatch。「閉じる」・Esc では選択を残す | タップ時、受領時 |
 | 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
@@ -215,7 +216,7 @@ stateDiagram-v2
 
 | アダプタ | 役割 | 状態 |
 |---|---|---|
-| `MasterSource` | 時刻表・駅・速度制限などのマスタを `Timetable` と `Master` で返す | oud2 は実装済み。キロ程などは別入力 |
+| `MasterSource` | 時刻表・駅・速度制限などのマスタを `Timetable` と `Master` で返す。行路の一覧も返す | 実装済み（`httpMasterSource`。`/master/` のダイヤの JSON と CSV） |
 | `LiveSource` | 列車の位置・編成・在線を返す（WebCTC） | `docs/webctc-api.md` に沿って実装する（ポーリング中心） |
 | `NoticeSource` | 通告の受信と受領の送信 | 自前のバックエンド（WebCTC と同じマシン、Node + SQLite が第一候補）。指令側の画面は同じアプリの `/dispatch`（`docs/tasks.md` の M6、M6b） |
 | `ClockSource` | サーバー時刻の取得 | 自前（WebCTC は時刻を返さない） |

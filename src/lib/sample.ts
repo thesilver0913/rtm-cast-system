@@ -1,5 +1,5 @@
-// 開発用のサンプル（data/sample/trip.json）から TripState を作る。
-// ponytail: M4 で MasterSource に置き換える。それまでの仮の入口
+// 開発用のサンプル（data/sample/trip.json）から TripState を作る。参考画面と同じ値で、/dev/sample で使う。
+// 本番の入口は MasterSource（src/lib/adapters/master-source.ts）
 import raw from '../../data/sample/trip.json';
 import type { TripState } from './core/types.ts';
 import { INITIAL_CLOCK } from './state/trip.svelte.ts';

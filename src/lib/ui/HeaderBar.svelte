@@ -2,12 +2,15 @@
 	import type { SectionSpeedRow } from '../core/derive.ts';
 	import type { Train } from '../core/types.ts';
 
-	let { train, speeds }: { train: Train; speeds: SectionSpeedRow[] } = $props();
+	// ontrain: 列車番号のタップ（行路・列車の選び直し）。なければ押せない
+	let { train, speeds, ontrain }: { train: Train; speeds: SectionSpeedRow[]; ontrain?: () => void } = $props();
 </script>
 
 <header class="header">
 	<div class="identity">
-		<span class="train-no">{train.trainNo}</span>
+		<button type="button" class="train-no" disabled={!ontrain} onclick={ontrain} aria-label="列車{train.trainNo}（押すと列車を選び直す）"
+			>{train.trainNo}</button
+		>
 		{#if train.formation.model}
 			<span class="model" aria-label="形式{train.formation.model}">{train.formation.model}</span>
 		{/if}
@@ -58,6 +61,11 @@
 		margin-right: 90px;
 	}
 	.train-no {
+		padding: 0;
+		border: none;
+		background: none;
+		color: inherit;
+		font: inherit;
 		text-box: trim-both cap alphabetic;
 		font-size: 24px;
 		font-weight: 600;

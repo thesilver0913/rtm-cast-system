@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { buildStationMasters, listTrains, toTimetable } from "./convert.ts";
 import { parseEkiJikoku, parseOud2Line, parseOud2StopEntry, parseOud2Time, parseOud2Tree } from "./parse.ts";
-import { fillKiloposts, parseKilopostsCsv, tripFromOud2 } from "./trip.ts";
+import { fillKiloposts, parseKilopostsCsv } from "../master-source.ts";
+import { tripFromOud2 } from "./trip.ts";
 
 const text = readFileSync(new URL("../../../../data/master/nanboku_202604_E3.oud2", import.meta.url), "utf8");
 const line = parseOud2Line(text);
@@ -166,7 +167,7 @@ test("キロ程のない駅は、前後の駅から駅順で直線に補い、�
 });
 
 test("実マスタから列車を選んで TripState を作る", () => {
-  const csv = readFileSync(new URL("../../../../data/master/kiloposts.csv", import.meta.url), "utf8");
+  const csv = readFileSync(new URL("../../../../static/master/kiloposts.csv", import.meta.url), "utf8");
   const trip = tripFromOud2(text, csv, { trainNo: "7007" });
   expect(trip.state.train.trainNo).toBe("7007");
   expect(trip.state.train.destination).toBe("学園都市");

@@ -15,6 +15,8 @@ export default defineConfig({
 				adapter: adapter()
 			},
 			{
+				// manifest と Service Worker を絶対パスで出す（相対だと /dev/sample などの下の階層で解決を誤る）
+				base: '/',
 				registerType: 'autoUpdate',
 				// SvelteKit は HTML を Vite で変換しないので、登録スクリプトは +layout.svelte で出す
 				injectRegister: 'script-defer',

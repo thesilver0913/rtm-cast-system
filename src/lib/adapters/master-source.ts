@@ -1,0 +1,225 @@
+// マスタの入口（MasterSource）。起動時にサーバーの /master/ からファイルを取り、画面用の型にする。
+// ダイヤ改正はファイルの差し替えだけで済む（作り直しは要らない）。ファイルの形は docs/data-sources.md。
+//
+// - shin-renshu-24h.json  時刻表と行路（ダイヤの JSON）
+// - kiloposts.csv         駅名,キロ程(m),略称。キロ程が空の駅は「画面に出さない点」
+// - speed-limits.csv      種別（区間/制限）,開始キロ程(m),終了キロ程(m),速度(km/h),臨時（1 なら臨時）
+// - stop-targets.csv      駅名,着線（空ならすべて）,両数,目標
+// - hazard-zones.csv      ID,開始キロ程(m),終了キロ程(m)
+// - signals.csv           種別（場内/出発/閉塞）,キロ程(m),駅名
+
+import { validateTimetable } from "../core/derive.ts";
+import type {
+  Formation,
+  HazardZone,
+  Master,
+  Meters,
+  Signal,
+  SpeedLimit,
+  StationMaster,
+  StopTarget,
+  Timetable,
+  TripState,
+} from "../core/types.ts";
+import { diaSeconds, diaTimetable, type DiaJson } from "./dia-json/trip.ts";
+
+export const MASTER_FILES = {
+  dia: "shin-renshu-24h.json",
+  kiloposts: "kiloposts.csv",
+  speedLimits: "speed-limits.csv",
+  stopTargets: "stop-targets.csv",
+  hazardZones: "hazard-zones.csv",
+  signals: "signals.csv",
+} as const;
+
+export type MasterTexts = Record<keyof typeof MASTER_FILES, string>;
+
+export interface TrainSummary {
+  /** ダイヤの JSON のキー（括弧つきもある） */
+  key: string;
+  /** 画面の列車番号（括弧より前） */
+  trainNo: string;
+  origin: string;
+  destination: string;
+  /** 始発の発時刻 */
+  departure: number | null;
+}
+
+/** 行路（spec 3.1）。始発〜終着は最初の列車の始発と最後の列車の終着 */
+export interface WorkSummary {
+  name: string;
+  trains: TrainSummary[];
+}
+
+export interface RouteMaster {
+  master: Master;
+  works: WorkSummary[];
+  /** 列車の時刻表。なければ null。issues は時刻表の検証の警告（画面には出さない） */
+  train(key: string): { timetable: Timetable; destination: string; type: string; cars: number | null; issues: string[] } | null;
+}
+
+export interface MasterSource {
+  load(): Promise<RouteMaster>;
+}
+
+/** サーバーの /master/ から取る。1 つでも取れなければ、どのファイルかを添えて失敗する */
+export function httpMasterSource(base = "/master"): MasterSource {
+  return {
+    async load() {
+      const entries = await Promise.all(
+        Object.entries(MASTER_FILES).map(async ([k, file]) => {
+          const res = await fetch(`${base}/${file}`);
+          if (!res.ok) throw new Error(`マスタ ${file} を取れない（${res.status}）`);
+          return [k, await res.text()] as const;
+        }),
+      );
+      return buildRouteMaster(Object.fromEntries(entries) as MasterTexts);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 組み立て（純関数。テストはファイルを直接読んで渡す）
+// ---------------------------------------------------------------------------
+
+/** CSV の見出しを除いた行。BOM・空行・前後の空白を取る。ponytail: 引用符つきの値は扱わない（今のマスタには要らない） */
+export function csvRows(text: string): string[][] {
+  return text
+    .replace(/^﻿/, "")
+    .split(/\r?\n/)
+    .slice(1)
+    .filter((r) => r.trim() !== "")
+    .map((r) => r.split(",").map((c) => c.trim()));
+}
+
+const num = (s: string | undefined) => (s === undefined || s === "" ? NaN : Number(s));
+
+/** kiloposts.csv（駅名,キロ程(m),略称）を読む。キロ程が空の行は入れない */
+export function parseKilopostsCsv(text: string): Record<string, Meters> {
+  const out: Record<string, Meters> = {};
+  for (const [name, km] of csvRows(text)) if (name && Number.isFinite(num(km))) out[name] = num(km);
+  return out;
+}
+
+/**
+ * キロ程のない駅（車庫・引上線など）を、前後の駅のキロ程から駅順で直線に補う。
+ * 端の駅は、隣の 2 駅の間隔で延ばす。補った駅の名前を返す。
+ */
+export function fillKiloposts(names: string[], known: Record<string, Meters>): {
+  kiloposts: Record<string, Meters>;
+  estimated: string[];
+} {
+  const idx = names.map((n, i) => (known[n] !== undefined ? i : -1)).filter((i) => i >= 0);
+  const kiloposts: Record<string, Meters> = { ...known };
+  const estimated: string[] = [];
+  if (idx.length < 2) return { kiloposts, estimated };
+  const at = (i: number) => known[names[i]];
+  names.forEach((n, i) => {
+    if (known[n] !== undefined) return;
+    const prev = [...idx].reverse().find((k) => k < i);
+    const next = idx.find((k) => k > i);
+    const [a, b] = prev === undefined ? [idx[0], idx[1]] : next === undefined ? [idx.at(-2)!, idx.at(-1)!] : [prev, next];
+    kiloposts[n] = Math.round(at(a) + ((at(b) - at(a)) * (i - a)) / (b - a));
+    estimated.push(n);
+  });
+  return { kiloposts, estimated };
+}
+
+/** キロ程が空の点（始発・終着を除く）を時刻表から外す */
+export function hideEstimated(timetable: Timetable, estimated: string[]): { timetable: Timetable; hidden: string[] } {
+  const all = timetable.stops;
+  const hidden = all.filter((s, i) => estimated.includes(s.station) && i > 0 && i < all.length - 1).map((s) => s.station);
+  return { timetable: { ...timetable, stops: all.filter((s) => !hidden.includes(s.station)) }, hidden };
+}
+
+const SPEED_KIND: Record<string, SpeedLimit["kind"]> = { 区間: "section", 制限: "restriction" };
+const SIGNAL_KIND: Record<string, Signal["kind"]> = { 場内: "home", 出発: "starting", 閉塞: "block" };
+
+export function buildRouteMaster(t: MasterTexts): RouteMaster {
+  const json: DiaJson = JSON.parse(t.dia);
+  const group = Object.values(json.group)[0];
+  const names = json.station.map(([n]) => n);
+  const shorts = Object.fromEntries(csvRows(t.kiloposts).map(([n, , s]) => [n, s]));
+  const { kiloposts, estimated } = fillKiloposts(names, parseKilopostsCsv(t.kiloposts));
+
+  const stations: StationMaster[] = names.map((n) => ({ id: n, name: n, short: shorts[n] || n.slice(0, 1), kilopost: kiloposts[n] }));
+  const speedLimits: SpeedLimit[] = csvRows(t.speedLimits).map(([kind, from, to, kmh, temp]) => ({
+    kind: SPEED_KIND[kind] ?? "restriction",
+    fromKilopost: num(from),
+    toKilopost: num(to),
+    kmh: num(kmh),
+    temporary: temp === "1",
+  }));
+  const stopTargets: StopTarget[] = csvRows(t.stopTargets).map(([stationId, track, cars, target]) => ({
+    stationId,
+    ...(track ? { track } : {}),
+    carCount: num(cars),
+    target,
+  }));
+  const hazardZones: HazardZone[] = csvRows(t.hazardZones).map(([id, from, to]) => ({
+    id,
+    kind: "flood",
+    fromKilopost: num(from),
+    toKilopost: num(to),
+  }));
+  const signals: Signal[] = csvRows(t.signals).map(([kind, km, stationId]) => ({
+    kind: SIGNAL_KIND[kind] ?? "home",
+    kilopost: num(km),
+    stationId,
+  }));
+
+  const train: RouteMaster["train"] = (key) => {
+    const raw = group.train[key];
+    if (!raw) return null;
+    const { timetable } = hideEstimated(diaTimetable(key, raw, kiloposts), estimated);
+    return {
+      timetable,
+      destination: timetable.stops.at(-1)!.station,
+      type: raw.type,
+      cars: raw.cars,
+      issues: validateTimetable(timetable.stops).map((i) => i.message),
+    };
+  };
+  const summary = (key: string): TrainSummary => {
+    const data = group.train[key].data;
+    return {
+      key,
+      trainNo: key.replace(/\(\d+\)$/, ""),
+      origin: data[0][0],
+      destination: data.at(-1)![0],
+      departure: diaSeconds(data[0][3]),
+    };
+  };
+
+  return {
+    master: { stations, speedLimits, stopTargets, signals, hazardZones, trackMappings: [] },
+    works: Object.entries(group.work).map(([name, keys]) => ({ name, trains: keys.map(summary) })),
+    train,
+  };
+}
+
+/**
+ * 時刻表とマスタから TripState を組む。始発駅に停車中から始める（着の実績は空、「発車」で走行へ）。
+ * 位置を指定したとき（試し描画）は走行中から。位置は WebCTC につなぐまで（M5）仮
+ */
+export function tripStateOf(a: {
+  trainNo: string;
+  destination: string;
+  formation?: Formation;
+  timetable: Timetable;
+  master: Master;
+  kilopost?: Meters;
+}): TripState {
+  return {
+    train: { trainNo: a.trainNo, destination: a.destination, formation: a.formation ?? { model: "", carCount: 2 } },
+    timetable: a.timetable,
+    master: a.master,
+    notices: [],
+    position: { kilopost: a.kilopost ?? a.timetable.stops[0].kilopost, accuracy: 0, updatedAtMs: 0, valid: true },
+    clock: { source: "device", offsetMs: 0, lastSyncedAtMs: null },
+    phase: a.kilopost === undefined ? "stopped" : "running",
+    actuals: a.kilopost === undefined ? [{ stationId: a.timetable.stops[0].id, arrival: null, departure: null }] : [],
+    selectedNoticeId: null,
+    hazard: "outside",
+  };
+}

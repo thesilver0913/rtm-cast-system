@@ -33,9 +33,9 @@ export function reduceTrip(state: TripState, cmd: Command): TripState {
     case "undo": {
       // 「戻る」は直前の実績記録を取り消す。
       if (state.phase === "stopped") {
-        // 着の記録を消して、停車駅接近に戻る
+        // 着の記録を消して、停車駅接近に戻る。始発駅（着の記録がない）では何もしない
         const idx = lastIndexWhere(state.actuals, (a) => a.departure === null);
-        if (idx < 0) return state;
+        if (idx < 0 || state.actuals[idx].arrival === null) return state;
         return { ...state, phase: "approaching", actuals: state.actuals.filter((_, k) => k !== idx) };
       }
       if (state.phase === "running") {

@@ -22,13 +22,15 @@ src/lib/core/    型定義と純関数。フレームワーク非依存。テス
   derive.ts      導出値と表示用の整形（駅間時分、フォーカス駅、着線、浸水域、時計）
   reduce.ts      コマンドによる状態遷移
   core.test.ts   テスト
-src/lib/adapters/oud2/  .oud2 の読み取りと変換（時刻表には使わない。キロ程の補いと TripState の組み立ては dia-json も使う）
-src/lib/adapters/dia-json/  ダイヤの JSON（時刻表と行路）の変換
+src/lib/adapters/master-source.ts  MasterSource（起動時に /master/ のファイルを取り、マスタ・行路・時刻表にする）
+src/lib/adapters/dia-json/  ダイヤの JSON の 1 列車を Timetable にする
+src/lib/adapters/oud2/  .oud2 の読み取りと変換（時刻表には使わない。oud2 のダイヤを試すときのために残す）
 src/lib/state/   TripStore（runes で TripState を持ち、dispatch を受ける）
 src/lib/ui/      色の CSS 変数（colors.css）とコントラストの検査
-src/routes/      画面（SvelteKit）。`/` はサンプル、`/dev/master` は実マスタの試し描画
+src/routes/      画面（SvelteKit）。`/` は本番（行路選択 → 運転の画面）、`/dev/sample` は参考画面に合わせたサンプル
 src/ui-binding.test.ts  UI バインディングの検査
-data/master/     実マスタ（ダイヤの JSON、.oud2、kiloposts.csv）
+static/master/   実マスタ（ダイヤの JSON、kiloposts.csv、自前マスタの CSV）。/master/ で配信し、差し替えで更新する
+data/master/     oud2（資料。時刻表には使わない）
 data/sample/     開発用のダミーデータ（参考画面に合わせた値。キロ程は仮）
 docs/            仕様・データ一覧・タスク・画像資料
 ```
@@ -53,7 +55,7 @@ docs/            仕様・データ一覧・タスク・画像資料
 
 ## ユーザーへの確認が必要なもの
 
-- 決定済み: 使うダイヤは `data/master/shin-renshu-24h.json` の新練習ダイヤ（時刻表と行路。oud2 の減便ダイヤから切り替え。形は `docs/data-sources.md`）、キロ程は手作りの `data/master/kiloposts.csv`、列車番号は RTM の編成のエンティティ名に入れる運用。確認済み: その名前は `TrainData.name` で WebCTC の Web 画面に出る。未確認: JSON の列車番号の括弧の数字（おそらく行路番号）と `cars`・`ops` の意味。oud2 の読み方は `docs/oud2-format.md`。
+- 決定済み: 使うダイヤは `static/master/shin-renshu-24h.json` の新練習ダイヤ（時刻表と行路。oud2 の減便ダイヤから切り替え。形は `docs/data-sources.md`）、キロ程は手作りの `static/master/kiloposts.csv`（起点は遊園前 = 0 m）、列車番号は RTM の編成のエンティティ名に入れる運用。確認済み: その名前は `TrainData.name` で WebCTC の Web 画面に出る。未確認: JSON の列車番号の括弧の数字（おそらく行路番号）と `cars`・`ops` の意味。oud2 の読み方は `docs/oud2-format.md`。
 - WebCTC は API をソースで確認済み（`docs/webctc-api.md`）。信号の現示は画面に出さないので取得しない（決定）。
 - 通告の種類（着線変更と自由文のほかに、徐行・運転停止などを足すか）。バックエンドの置き場と指令側の画面は決定済み（`docs/tasks.md` の M6、M6b）。
 

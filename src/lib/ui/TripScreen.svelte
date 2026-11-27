@@ -14,7 +14,8 @@
 	import TimetableStrip from './TimetableStrip.svelte';
 	import { checkTextInsets } from './text-inset.ts';
 
-	let { store }: { store: TripStore } = $props();
+	// ontrain: ヘッダーの列車番号のタップ（行路・列車の選び直し）
+	let { store, ontrain }: { store: TripStore; ontrain?: () => void } = $props();
 
 	// 開発時だけ、コンソールから位置や時計を流して再描画を確かめられるようにする
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
@@ -44,7 +45,7 @@
 </script>
 
 <main class="screen">
-	<HeaderBar train={trip.train} {speeds} />
+	<HeaderBar train={trip.train} {speeds} {ontrain} />
 	<NoticeStrip notices={trip.notices} selectedNoticeId={trip.selectedNoticeId} ontap={tapNotice} />
 	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} />
 	<div class="area">
