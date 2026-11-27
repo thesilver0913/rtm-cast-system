@@ -17,6 +17,9 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | データ元 | WebCTC（REST / WebSocket）と、自前のマスタ・バックエンド |
 | 時刻表などのマスタ | OuDiaSecond の `.oud2`（`data/master/`）を使う。アダプタ `adapters/oud2` で読む。形式は `docs/oud2-format.md` |
 | 列車番号の右の「313」 | 使用する列車の形式名（`Formation.model`）。`aria-label` は「形式313」 |
+| 駅カードの菱形 | 編成両数ごとの停止位置目標（番線ではない）。駅（と着線）×編成両数の自前マスタ（`Master.stopTargets`）にあればその値、なければ編成両数。`aria-label` は「停止位置目標 4」 |
+| 番線 | 画面には出さない（着線で足りる）。oud2 から読んだ `StopTime.platform` は保持する |
+| ヘッダーの区間速度 | 速度制限のマスタ（`Master.speedLimits`）の `kind: "section"` から出す。現在位置を含む区間から進行方向へ 2 区間。区間の端は最寄りの駅の略称 |
 | 大数字「2」 | 自車の編成両数。数字のみを表示し、`aria-label` は「編成2両」 |
 | 通告カード | 先頭の1枚だけを大きく、残りは右へ並べる。並びは未受領が先頭 |
 | 通告のタップ | カードを選択してハイライトし、同時に受領の確認ダイアログを出す。ダイアログで「受領」を押したときだけ受領する |
@@ -54,7 +57,8 @@ iPadOS（Apple HIG）のダークモードを土台に、車載・航空 HMI の
 - 文字は Noto Sans JP（`@fontsource-variable/noto-sans-jp` で自前配信）。数字も同じ書体で、等幅（`font-variant-numeric: tabular-nums`）。
 - 箱の中の文字は、見た目の上下（左右対称の箱では左右も）を揃える。文字の箱は `text-box: trim-both cap alphabetic` で字の高さに切り詰め、padding を見た目の余白にする。
 - 時刻の記法は「時.分 秒」。秒だけ小さく添える（例 `13.41 30`）。時刻表ストリップは分と秒だけ（例 `.41 30`）。
-- 標識は実物の形を写す。番線は赤縁の白い菱形、速度制限は白地に黒の数字。
+- 標識は実物の形を写す。停止位置目標は赤縁の白い菱形、速度制限は白地に黒の数字。
+- 細い区切り線と面の境（時刻表の縦の軸線、道の切れ目など、情報を持たないもの）は参考画面どおり暗くてよい。図形・枠の 3:1 は、意味を持つ図形と枠（駅の枠、略図の記号、選択の枠など）に当てる。
 - 装飾目的の要素は足さない。絵文字は使わない。アイコンは SF Symbols 調の線画（自作 SVG）。
 
 ## 3. 画面構造
@@ -64,7 +68,7 @@ Screen（iPad 縦、黒背景）
 ├─ SystemStatusBar（OS 標準）
 ├─ HeaderBar
 │   ├─ TrainIdentity［列車番号｜車両形式｜編成両数（大数字）］
-│   ├─ SectionSpeedLimits［区間×制限速度の行］
+│   ├─ SectionSpeedLimits［区間×制限速度の行（現在位置から 2 区間）］
 │   └─ ActionIcons［通知｜設定｜状態］
 ├─ NoticeStrip（横スクロール。先頭が大きいカード）
 │   └─ NoticeCard［未受領バッジ｜通告番号｜種別｜本文］
@@ -74,7 +78,7 @@ Screen（iPad 縦、黒背景）
 │   │   └─ StationRow［駅名｜着｜発］ + SegmentTime（駅間時分）
 │   ├─ PerspectiveLane（中央）
 │   │   ├─ StationCard（非フォーカス）
-│   │   ├─ StationCard（フォーカス）［停チップ｜着線｜番線｜着時刻｜停止位置］
+│   │   ├─ StationCard（フォーカス）［停チップ｜着線｜停止位置目標（菱形）｜着時刻｜停止位置］
 │   │   └─ SpeedLimitSign
 │   └─ RouteDiagram（右）［分岐記号｜場内信号機｜現在位置矢印］
 └─ ActionBar［Clock｜戻る｜停車/発車］
@@ -192,13 +196,13 @@ stateDiagram-v2
 
 | 部品 | 束縛先 | 更新 |
 |---|---|---|
-| ヘッダー（`HeaderBar`） | `train`、`master.sectionSpeeds`、`master.stations`（略称） | マスタ更新時 |
+| ヘッダー（`HeaderBar`） | `train`、区間速度（`sectionSpeedRows`：`master.speedLimits` の区間、`master.stations` の略称、`position`） | 位置更新時 |
 | 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId` | push 受信時、タップ時 |
 | 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
 | 浸水域タグ（`ContextBar`） | `hazard`（`applyPosition` が `position` と `master.hazardZones` から更新） | 位置更新時 |
 | ストリップ（`TimetableStrip`） | `timetable`、フォーカス駅（`focusIndex`）、駅間時分（`segmentSeconds`） | フォーカス駅が変わったとき |
-| レーン（`PerspectiveLane`/`StationCard`） | `timetable`、フォーカス駅、着線（`displayedTrack`：`notices`、`selectedNoticeId`） | フォーカス駅・選択が変わったとき |
-| 速度制限標（`PerspectiveLane`） | `master.speedLimits`、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
+| レーン（`PerspectiveLane`/`StationCard`） | `timetable`、フォーカス駅、着線（`displayedTrack`：`notices`、`selectedNoticeId`）、停止位置目標（`stopTargetLabel`：`master.stopTargets`、`train.formation.carCount`、表示中の着線） | フォーカス駅・選択が変わったとき |
+| 速度制限標（`PerspectiveLane`） | `master.speedLimits` の `kind: "restriction"`、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
 | 略図（`RouteDiagram`） | `position`、`master.signals`、`timetable`（分岐記号は仮に停車駅のキロ程） | 位置更新時 |
 | 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに読む | 1 Hz（秒の部分だけ再描画） |
 | 停車/発車・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)` | 状態遷移時 |

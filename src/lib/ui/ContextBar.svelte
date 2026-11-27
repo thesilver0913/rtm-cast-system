@@ -27,7 +27,7 @@
 		gap: 14px;
 		height: 52px;
 		padding: 0 16px;
-		background: var(--color-surface-1);
+		background: var(--color-bg);
 	}
 	.icon {
 		display: grid;

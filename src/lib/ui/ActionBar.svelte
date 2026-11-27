@@ -38,7 +38,7 @@
 		height: 100%;
 		padding: 0 24px 0 50px;
 		box-sizing: border-box;
-		background: var(--color-bg);
+		background: var(--color-surface-1);
 	}
 	.clock {
 		margin-right: auto;

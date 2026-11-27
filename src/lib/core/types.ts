@@ -71,17 +71,31 @@ export interface StationMaster {
   waypointId?: string;
 }
 
-export interface SectionSpeed {
-  fromStationId: string;
-  toStationId: string;
-  kmh: number;
-}
-
+/**
+ * 速度制限のマスタ。区間の最高速度（ヘッダーの「名〜河 120 km/h」）と、
+ * 個別の速度制限（レーンの速度制限標「70」）を同じ表で持つ。
+ * 区間の最高速度は駅のキロ程で区切って入れる（表示では最寄りの駅の略称にする）。
+ */
 export interface SpeedLimit {
+  /** "section" は区間の最高速度、"restriction" は速度制限標で示す制限 */
+  kind: "section" | "restriction";
   fromKilopost: Meters;
   toKilopost: Meters;
   kmh: number;
   temporary: boolean;
+}
+
+/**
+ * 停止位置目標（駅カードの菱形）。編成両数ごとに、どの目標に停めるか。
+ * マスタにない組み合わせは編成両数をそのまま目標にする（例 2 両 → 「2」）。
+ */
+export interface StopTarget {
+  stationId: string;
+  /** 着線を限るとき（例 "上本"）。なければその駅のすべての着線 */
+  track?: string;
+  carCount: number;
+  /** 菱形に出す文字。例 "4" */
+  target: string;
 }
 
 export interface Signal {
@@ -107,8 +121,8 @@ export interface TrackMapping {
 
 export interface Master {
   stations: StationMaster[];
-  sectionSpeeds: SectionSpeed[];
   speedLimits: SpeedLimit[];
+  stopTargets: StopTarget[];
   signals: Signal[];
   hazardZones: HazardZone[];
   trackMappings: TrackMapping[];

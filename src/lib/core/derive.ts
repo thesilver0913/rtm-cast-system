@@ -10,6 +10,8 @@ import type {
   Notice,
   SecondsOfDay,
   SpeedLimit,
+  StationMaster,
+  StopTarget,
   StopTime,
   Timetable,
 } from "./types.ts";
@@ -180,8 +182,52 @@ export function upcomingSpeedLimit(
   const focus = ahead(tt.stops[i].kilopost);
   const near = (l: SpeedLimit) => Math.min(ahead(l.fromKilopost), ahead(l.toKilopost));
   const far = (l: SpeedLimit) => Math.max(ahead(l.fromKilopost), ahead(l.toKilopost));
-  const hits = limits.filter((l) => far(l) >= 0 && near(l) <= focus).sort((a, b) => near(a) - near(b));
+  const hits = limits
+    .filter((l) => l.kind === "restriction" && far(l) >= 0 && near(l) <= focus)
+    .sort((a, b) => near(a) - near(b));
   return hits[0] ?? null;
+}
+
+export interface SectionSpeedRow {
+  /** 区間の始点・終点の駅の略称（進行方向の順） */
+  from: string;
+  to: string;
+  kmh: number;
+}
+
+/**
+ * ヘッダーの区間速度の行。現在位置を含む区間から進行方向へ count 区間。
+ * 区間の端は最寄りの駅の略称にする。
+ */
+export function sectionSpeedRows(
+  tt: Timetable,
+  limits: SpeedLimit[],
+  stations: StationMaster[],
+  kilopost: Meters,
+  count = 2,
+): SectionSpeedRow[] {
+  const dir = tt.kilopostDirection;
+  const start = (l: SpeedLimit) => (dir === 1 ? lo2(l) : hi2(l));
+  const end = (l: SpeedLimit) => (dir === 1 ? hi2(l) : lo2(l));
+  const nearest = (k: Meters) =>
+    stations.reduce<StationMaster | null>((b, s) => (!b || Math.abs(s.kilopost - k) < Math.abs(b.kilopost - k) ? s : b), null)
+      ?.short ?? "";
+  return limits
+    .filter((l) => l.kind === "section" && (end(l) - kilopost) * dir > 0)
+    .sort((a, b) => (start(a) - start(b)) * dir)
+    .slice(0, count)
+    .map((l) => ({ from: nearest(start(l)), to: nearest(end(l)), kmh: l.kmh }));
+}
+
+const lo2 = (l: SpeedLimit) => Math.min(l.fromKilopost, l.toKilopost);
+const hi2 = (l: SpeedLimit) => Math.max(l.fromKilopost, l.toKilopost);
+
+/** 駅カードの菱形に出す停止位置目標。マスタになければ編成両数 */
+export function stopTargetLabel(stop: StopTime, track: string, carCount: number, targets: StopTarget[]): string {
+  const hit = targets.find(
+    (t) => t.stationId === stop.id && t.carCount === carCount && (t.track === undefined || t.track === track),
+  );
+  return hit?.target ?? String(carCount);
 }
 
 // ---------------------------------------------------------------------------

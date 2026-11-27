@@ -2,7 +2,12 @@
 	import { formatClockParts, type DisplayedTrack } from '../core/derive.ts';
 	import type { StopPosition, StopTime } from '../core/types.ts';
 
-	let { stop, focused, track }: { stop: StopTime; focused: boolean; track?: DisplayedTrack } = $props();
+	let {
+		stop,
+		focused,
+		track,
+		target
+	}: { stop: StopTime; focused: boolean; track?: DisplayedTrack; target?: string } = $props();
 
 	const POSITION: Record<StopPosition, string> = { all: '全車', front: '前寄', rear: '後寄' };
 	const arrival = $derived(stop.arrival === null ? null : formatClockParts(stop.arrival));
@@ -15,10 +20,11 @@
 	{/if}
 	{#if focused && track}
 		<span class="track" class:highlighted={track.highlighted}>{track.track}</span>
-		{#if stop.platform !== null}
-			<svg class="platform" viewBox="0 0 100 100" role="img" aria-label="{stop.platform}番線">
+		{#if target}
+			<!-- 編成両数ごとの停止位置目標（番線ではない） -->
+			<svg class="target" viewBox="0 0 100 100" role="img" aria-label="停止位置目標 {target}">
 				<path d="M50 5 95 50 50 95 5 50Z" />
-				<text x="50" y="52">{stop.platform}</text>
+				<text x="50" y="52">{target}</text>
 			</svg>
 		{/if}
 		{#if arrival}
@@ -46,7 +52,7 @@
 		padding: 0 24px;
 		box-sizing: border-box;
 		border-radius: 14px;
-		background: var(--color-surface-2);
+		background: var(--color-surface-1);
 	}
 	.name,
 	.chip,
@@ -77,7 +83,7 @@
 		margin: 0;
 		padding: 18px 24px;
 		border: 4px solid var(--color-blue);
-		background: var(--color-bg);
+		background: var(--color-surface-1);
 	}
 	.focused .name {
 		font-size: 44px;
@@ -99,17 +105,17 @@
 	.track.highlighted {
 		background: var(--color-blue);
 	}
-	.platform {
+	.target {
 		width: 96px;
 		height: 96px;
 	}
-	.platform path {
+	.target path {
 		fill: var(--color-text);
 		stroke: var(--color-red);
 		stroke-width: 5;
 		stroke-linejoin: round;
 	}
-	.platform text {
+	.target text {
 		fill: var(--color-bg);
 		font-size: 44px;
 		font-weight: 700;

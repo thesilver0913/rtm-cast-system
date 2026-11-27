@@ -28,12 +28,13 @@
       { "id": "kawano", "name": "河曲", "short": "曲", "kilopost": 28400 },
       { "id": "kameyama", "name": "亀山", "short": "亀", "kilopost": 34100 }
     ],
-    "sectionSpeeds": [
-      { "fromStationId": "nagoya", "toStationId": "kawarada", "kmh": 120 },
-      { "fromStationId": "kawarada", "toStationId": "kameyama", "kmh": 95 }
-    ],
     "speedLimits": [
-      { "fromKilopost": 13500, "toKilopost": 13900, "kmh": 70, "temporary": false }
+      { "kind": "section", "fromKilopost": 0, "toKilopost": 24300, "kmh": 120, "temporary": false },
+      { "kind": "section", "fromKilopost": 24300, "toKilopost": 34100, "kmh": 95, "temporary": false },
+      { "kind": "restriction", "fromKilopost": 13500, "toKilopost": 13900, "kmh": 70, "temporary": false }
+    ],
+    "stopTargets": [
+      { "stationId": "yokkaichi", "carCount": 2, "target": "4" }
     ],
     "signals": [
       { "kind": "home", "stationId": "yokkaichi", "kilopost": 13800 }

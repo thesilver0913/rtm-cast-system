@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { focusIndex } from '#lib/core/derive.ts';
+	import { focusIndex, sectionSpeedRows } from '#lib/core/derive.ts';
 	import { sampleTripState } from '#lib/sample.ts';
 	import { TripStore } from '#lib/state/trip.svelte.ts';
 	import ActionBar from '#lib/ui/ActionBar.svelte';
@@ -20,10 +20,13 @@
 
 	const trip = $derived(store.state);
 	const focus = $derived(focusIndex(trip.timetable, trip.position.kilopost, trip.actuals));
+	const speeds = $derived(
+		sectionSpeedRows(trip.timetable, trip.master.speedLimits, trip.master.stations, trip.position.kilopost)
+	);
 </script>
 
 <main class="screen">
-	<HeaderBar train={trip.train} master={trip.master} />
+	<HeaderBar train={trip.train} {speeds} />
 	<NoticeStrip notices={trip.notices} selectedNoticeId={trip.selectedNoticeId} />
 	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} />
 	<div class="area">

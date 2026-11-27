@@ -1,9 +1,8 @@
 <script lang="ts">
-	import type { Master, Train } from '../core/types.ts';
+	import type { SectionSpeedRow } from '../core/derive.ts';
+	import type { Train } from '../core/types.ts';
 
-	let { train, master }: { train: Train; master: Master } = $props();
-
-	const short = (id: string) => master.stations.find((s) => s.id === id)?.short ?? id;
+	let { train, speeds }: { train: Train; speeds: SectionSpeedRow[] } = $props();
 </script>
 
 <header class="header">
@@ -12,9 +11,9 @@
 		<span class="model" aria-label="形式{train.formation.model}">{train.formation.model}</span>
 		<span class="cars" aria-label="編成{train.formation.carCount}両">{train.formation.carCount}</span>
 		<dl class="speeds">
-			{#each master.sectionSpeeds as s (s.fromStationId + s.toStationId)}
+			{#each speeds as s (s.from + s.to)}
 				<div class="speed">
-					<dt>{short(s.fromStationId)}〜{short(s.toStationId)}</dt>
+					<dt>{s.from}〜{s.to}</dt>
 					<dd><span class="kmh">{s.kmh}</span><span class="unit">km/h</span></dd>
 				</div>
 			{/each}

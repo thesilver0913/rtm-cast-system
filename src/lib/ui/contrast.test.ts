@@ -19,7 +19,8 @@ const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-text-secondary', 'color-bg', TEXT],
 	['color-text-secondary', 'color-surface-1', TEXT],
 	['color-text-secondary', 'color-surface-2', TEXT],
-	// 図形と枠（通過駅の枠、略図の線、平常の浸水域タグ、選択・フォーカスの枠、ヘッダーのアイコン）
+	// 図形と枠（通過駅の枠、略図の線、平常の浸水域タグ、選択・フォーカスの枠、ヘッダーのアイコン）。
+	// 情報を持たない区切り線と面の境（時刻表の軸線、道の面と切れ目）は対象外（spec.md の「デザイン言語」）
 	['color-gray', 'color-bg', LARGE],
 	['color-gray', 'color-surface-1', LARGE],
 	['color-blue', 'color-bg', LARGE],

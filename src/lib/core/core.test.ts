@@ -17,7 +17,9 @@ import {
   isApproaching,
   nextHazardState,
   segmentSeconds,
+  sectionSpeedRows,
   sortNotices,
+  stopTargetLabel,
   upcomingSpeedLimit,
   validateTimetable,
 } from "./derive.ts";
@@ -256,7 +258,41 @@ test("速度制限標は、現在位置からフォーカス駅までの間に�
   expect(upcomingSpeedLimit(tt, limits, 15000)).toBeNull(); // 次のフォーカス駅（南四日市）までにはない
   // 下り向き（キロ程が減る）でも同じ
   const down = { ...tt, kilopostDirection: -1 as const, stops: [...tt.stops].reverse() };
-  const downLimits = [{ fromKilopost: 14100, toKilopost: 14300, kmh: 45, temporary: false }];
+  const downLimits = [{ kind: "restriction" as const, fromKilopost: 14100, toKilopost: 14300, kmh: 45, temporary: false }];
   expect(upcomingSpeedLimit(down, downLimits, 14500)?.kmh).toBe(45); // フォーカス駅は四日市（14000 m）
   expect(upcomingSpeedLimit(down, limits, 14500)).toBeNull(); // 駅の先の制限は出さない
+});
+
+test("速度制限標には区間の最高速度を出さない", () => {
+  const { timetable: tt } = initialState();
+  const onlySection = [{ kind: "section" as const, fromKilopost: 13000, toKilopost: 13900, kmh: 85, temporary: false }];
+  expect(upcomingSpeedLimit(tt, onlySection, 13232)).toBeNull();
+});
+
+test("ヘッダーの区間速度は、現在位置を含む区間から進行方向へ 2 区間を駅の略称で出す", () => {
+  const { timetable: tt, master } = initialState();
+  const rows = (k: number) => sectionSpeedRows(tt, master.speedLimits, master.stations, k);
+  expect(rows(13232)).toEqual([
+    { from: "名", to: "河", kmh: 120 },
+    { from: "河", to: "亀", kmh: 95 },
+  ]);
+  expect(rows(30000)).toEqual([{ from: "河", to: "亀", kmh: 95 }]); // 名〜河 は通り過ぎた
+  // 下り向き（キロ程が減る）では、区間の端も進行方向の順になる
+  const down = { ...tt, kilopostDirection: -1 as const };
+  expect(sectionSpeedRows(down, master.speedLimits, master.stations, 30000)).toEqual([
+    { from: "亀", to: "河", kmh: 95 },
+    { from: "河", to: "名", kmh: 120 },
+  ]);
+});
+
+test("菱形の停止位置目標は、駅ごとのマスタを使い、なければ編成両数を出す", () => {
+  const { timetable: tt, master } = initialState();
+  const yokkaichi = tt.stops[1];
+  const minami = tt.stops[2];
+  expect(stopTargetLabel(yokkaichi, "上本", 2, master.stopTargets)).toBe("4"); // マスタ（2 両でも 4 に停める）
+  expect(stopTargetLabel(yokkaichi, "上本", 4, master.stopTargets)).toBe("4"); // マスタにない両数 → 両数
+  expect(stopTargetLabel(minami, "下本", 2, master.stopTargets)).toBe("2"); // マスタにない駅 → 両数
+  const byTrack = [{ stationId: "yokkaichi", track: "下本", carCount: 2, target: "6" }];
+  expect(stopTargetLabel(yokkaichi, "下本", 2, byTrack)).toBe("6"); // 着線を限ったもの
+  expect(stopTargetLabel(yokkaichi, "上本", 2, byTrack)).toBe("2");
 });

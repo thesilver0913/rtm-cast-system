@@ -25,6 +25,7 @@
 <div class="diagram" bind:clientHeight={height}>
 	<svg width="100%" height={height} aria-label="線路の略図">
 		<line class="rail" x1="50%" y1="0" x2="50%" y2={height} />
+		<line class="rail-ties" x1="50%" y1="0" x2="50%" y2={height} />
 		{#each branches as b (b.id)}
 			<g transform="translate(39 {y(b.kilopost)})" aria-label="{b.station}の分岐">
 				<path class="branch" d="M-20-11Q-8 0-20 11M-8 0H8M20-11Q8 0 20 11" />
@@ -57,8 +58,12 @@
 	}
 	.rail {
 		stroke: var(--color-gray);
-		stroke-width: 6;
-		stroke-dasharray: 16 6;
+		stroke-width: 7;
+	}
+	.rail-ties {
+		stroke: var(--color-bg);
+		stroke-width: 2.5;
+		stroke-dasharray: 11 20;
 	}
 	.branch,
 	.signal {

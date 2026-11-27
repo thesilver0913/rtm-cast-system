@@ -32,7 +32,7 @@
 	}
 	.card.large {
 		width: 150px;
-		height: 196px;
+		height: 100%;
 	}
 	.card.selected {
 		border-color: var(--color-blue);

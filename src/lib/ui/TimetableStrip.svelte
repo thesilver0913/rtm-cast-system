@@ -54,6 +54,9 @@
 		list-style: none;
 		overflow-y: auto;
 		scrollbar-width: none;
+		/* 縦の軸線。情報を持たない区切り線なので参考画面どおり暗い（3:1 の対象外） */
+		background: linear-gradient(var(--color-surface-2), var(--color-surface-2)) no-repeat 66px 0 / 2px 100%;
+		background-attachment: local;
 	}
 	.row {
 		flex: none;
@@ -62,6 +65,7 @@
 		padding: 8px 10px 10px;
 		border: 2px solid var(--color-blue);
 		border-radius: 6px;
+		background: var(--color-surface-1);
 	}
 	.row.pass {
 		margin-left: 44px;
