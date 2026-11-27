@@ -2,7 +2,8 @@
 // ダイヤ改正はファイルの差し替えだけで済む（作り直しは要らない）。ファイルの形は docs/data-sources.md。
 //
 // - shin-renshu-24h.json  時刻表と行路（ダイヤの JSON）
-// - kiloposts.csv         駅名,キロ程(m),略称。キロ程が空の駅は「画面に出さない点」
+// - kiloposts.csv         駅名,キロ程(m),略称,WayPoint。キロ程が空の駅は「画面に出さない点」。
+//                         WayPoint は WebCTC の WayPoint の識別名（空なら駅名を表示名として探す）
 // - speed-limits.csv      種別（区間/制限）,開始キロ程(m),終了キロ程(m),速度(km/h),臨時（1 なら臨時）
 // - stop-targets.csv      駅名,着線（空ならすべて）,両数,目標
 // - hazard-zones.csv      ID,開始キロ程(m),終了キロ程(m)
@@ -139,10 +140,17 @@ export function buildRouteMaster(t: MasterTexts): RouteMaster {
   const json: DiaJson = JSON.parse(t.dia);
   const group = Object.values(json.group)[0];
   const names = json.station.map(([n]) => n);
-  const shorts = Object.fromEntries(csvRows(t.kiloposts).map(([n, , s]) => [n, s]));
+  const rows = Object.fromEntries(csvRows(t.kiloposts).map(([n, , short, wp]) => [n, { short, wp }]));
   const { kiloposts, estimated } = fillKiloposts(names, parseKilopostsCsv(t.kiloposts));
 
-  const stations: StationMaster[] = names.map((n) => ({ id: n, name: n, short: shorts[n] || n.slice(0, 1), kilopost: kiloposts[n] }));
+  // WayPoint はキロ程の基準点に使うので、キロ程が分かっている駅だけに付ける（補った駅には付けない）
+  const stations: StationMaster[] = names.map((n) => ({
+    id: n,
+    name: n,
+    short: rows[n]?.short || n.slice(0, 1),
+    kilopost: kiloposts[n],
+    ...(estimated.includes(n) ? {} : { waypointId: rows[n]?.wp || n }),
+  }));
   const speedLimits: SpeedLimit[] = csvRows(t.speedLimits).map(([kind, from, to, kmh, temp]) => ({
     kind: SPEED_KIND[kind] ?? "restriction",
     fromKilopost: num(from),

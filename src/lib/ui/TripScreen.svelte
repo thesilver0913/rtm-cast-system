@@ -15,7 +15,13 @@
 	import { checkTextInsets } from './text-inset.ts';
 
 	// ontrain: ヘッダーの列車番号のタップ（行路・列車の選び直し）
-	let { store, ontrain }: { store: TripStore; ontrain?: () => void } = $props();
+	// liveMessage: WebCTC との突き合わせの問題（見つからない・食い違いなど）。押すと onlive
+	let {
+		store,
+		ontrain,
+		liveMessage = null,
+		onlive
+	}: { store: TripStore; ontrain?: () => void; liveMessage?: string | null; onlive?: () => void } = $props();
 
 	// 開発時だけ、コンソールから位置や時計を流して再描画を確かめられるようにする
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
@@ -50,7 +56,12 @@
 	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} />
 	<div class="area">
 		<div class="strip"><TimetableStrip timetable={trip.timetable} {focus} /></div>
-		<div class="lane"><PerspectiveLane {trip} {focus} /></div>
+		<div class="lane">
+			<PerspectiveLane {trip} {focus} />
+			{#if liveMessage}
+				<button type="button" class="live" onclick={onlive}>{liveMessage}</button>
+			{/if}
+		</div>
 		<div class="diagram"><RouteDiagram {trip} /></div>
 		<div class="actions">
 			<ActionBar
@@ -92,6 +103,25 @@
 	.lane,
 	.diagram {
 		min-height: 0;
+	}
+	.lane {
+		position: relative;
+	}
+	.live {
+		position: absolute;
+		top: 12px;
+		left: 12px;
+		max-width: calc(100% - 24px);
+		padding: 14px 16px;
+		text-box: trim-both cap alphabetic;
+		border: none;
+		border-radius: 10px;
+		background: var(--color-surface-2);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 16px;
+		font-weight: 600;
+		text-align: left;
 	}
 	.actions {
 		grid-column: 2 / 4;

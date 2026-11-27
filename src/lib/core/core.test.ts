@@ -9,6 +9,7 @@ import {
   distanceToFocus,
   focusIndex,
   formatClockHMS,
+  kilopostFromPos,
   secondsOfDayAt,
   formatClockParts,
   formatKilopost,
@@ -301,4 +302,22 @@ test("菱形の停止位置目標は、駅ごとのマスタを使い、なけ�
   const byTrack = [{ stationId: "yokkaichi", track: "下本", carCount: 2, target: "6" }];
   expect(stopTargetLabel(yokkaichi, "下本", 2, byTrack)).toBe("6"); // 着線を限ったもの
   expect(stopTargetLabel(yokkaichi, "上本", 2, byTrack)).toBe("2");
+});
+
+// --- 座標 → キロ程 -----------------------------------------------------------
+
+test("座標をキロ程にする（最も近い区間に射影して内分。端は外へ延ばし、遠ければ測位不可）", () => {
+  // 実際の WayPoint に近い形: z が増える向きに駅が並ぶ（湊川桜宮 3300 m、磯上公園 4100 m、東元町 5200 m）
+  const anchors = [
+    { kilopost: 4100, x: -1587, z: -597 },
+    { kilopost: 3300, x: -1630, z: -1428 }, // 順不同でもよい
+    { kilopost: 5200, x: -1558, z: 480 },
+  ];
+  const mid = kilopostFromPos(anchors, (-1630 + -1587) / 2, (-1428 + -597) / 2)!;
+  expect(mid.kilopost).toBe(3700);
+  expect(mid.offset).toBeLessThan(1);
+  expect(kilopostFromPos(anchors, -1630, -1428)!.kilopost).toBe(3300);
+  expect(kilopostFromPos(anchors, -1630 - 4, -1428 - 400)!.kilopost).toBeLessThan(3300); // 手前の端の外（車庫）
+  expect(kilopostFromPos(anchors, -1400, -1000)).toBe(null); // 線路から 200 m 離れている
+  expect(kilopostFromPos([anchors[0]], -1587, -597)).toBe(null); // 基準点が 1 つでは決められない
 });

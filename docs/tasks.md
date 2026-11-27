@@ -52,9 +52,11 @@
 
 ## M5 WebCTC との接続
 
-- WebCTC の API はソースで確認済み（`docs/webctc-api.md`）。それに沿って `LiveSource` を実装する。列車名（`TrainData.name`）と速度の換算は確認済み。信号の現示は取得しない（画面は位置の記号だけ）。
-- OpenAPI から型を生成し（`openapi-typescript` など）、`LiveSource` を実装する。WebSocket は再接続（指数バックオフ）を入れる。
-- WebCTC の座標をキロ程へ変換する層を作る。駅マスタの Waypoint ID を使う。
+- 済み（実機の列車での確認は残り）: `LiveSource`（`src/lib/adapters/webctc.ts`）。`/api/trains` を 1 秒ごとに取り、編成ごとにまとめて自車を決める（`decideLive`）。名前で 1 編成なら追い始め、複数なら `FormationDialog` で選ばせ、追っている編成の名前が行路の次の列車番号になったら次の列車へ切り替え、違う番号なら食い違いを帯に出す。座標 → キロ程は `kilopostFromPos`（駅の WayPoint を結んだ折れ線に射影。60 m より離れたら測位不可）。編成両数は編成の車両数。開発サーバーは `.env.local` の `WEBCTC_URL` へ `/api` を中継する（例は `.env.example`）。`?live=off` で WebCTC を使わない。
+- 確かめたこと: 実際の WebCTC に中継でつながり、WayPoint 46 件を読めた（列車は走っていなかった）。OpenAPI の `TrainData`・`WayPoint` の型と手で書いた型が合う。列車の応答を画面の中で模して、見つかる → 次の列車への切り替え → 食い違い → 見失う、同じ番号が 2 編成 → 選ぶ、を確かめ、各状態で `__checkTextInsets()` が空。
+- 残り: ゲームで列車を走らせ、位置とフォーカス駅が動きに合うかを見る。そのとき、`POSITION_MAX_OFFSET_M` と、両端が制御車の編成でどの車両の位置を使うか（`FormationData.direction` の意味）を確かめる。
+- WebCTC の API はソースで確認済み（`docs/webctc-api.md`）。列車名（`TrainData.name`）と速度の換算は確認済み。信号の現示は取得しない（画面は位置の記号だけ）。
+- 型は OpenAPI と照らして手で書いた（使う項目が少ないので生成はしない）。RailGroup の WebSocket は使っていない（在線は位置で足りる）ので、再接続も不要。
 - 完了の条件: 実機（ゲーム）で、列車の動きに合わせて現在位置とフォーカス駅が変わる。
 
 ## M6 通告と実績のバックエンド
@@ -91,3 +93,5 @@
 | `APPROACH_DISTANCE_M`（駅接近の距離） | 500 m |
 | `HAZARD_HYSTERESIS_M`（浸水域の境界の幅） | 20 m |
 | `CLOCK_STALE_AFTER_MS`（同期途絶の判定） | 10 秒 |
+| `POSITION_MAX_OFFSET_M`（駅を結んだ折れ線から離れてよい距離。超えたら測位不可） | 60 m |
+| `POLL_INTERVAL_MS`（`adapters/webctc.ts`。WebCTC のポーリング間隔） | 1 秒 |

@@ -40,7 +40,9 @@
 
 WebCTC はワールド座標しか返さない。駅の WayPoint（座標を持つ）に駅のキロ程（`kiloposts.csv`）を対応づけ、隣り合う駅の WayPoint の間で、列車の座標を線分に射影して内分する。精度は WayPoint の間隔しだいなので、駅の間に WayPoint を足せば上がる。曲線の多い区間は、線路の形状（`/api/rails`）から距離を出す方法もある。
 
-駅マスタの `waypointId` は、WayPoint の識別名（`identifyName`）に対応させる。
+駅マスタの `waypointId` は、WayPoint の識別名（`identifyName`）に対応させる。実装は `adapters/webctc.ts` の `anchorsFrom` と `core/derive.ts` の `kilopostFromPos`。
+
+実際のサーバーで確かめたこと（M5）: WayPoint は 46 件で、時刻表の駅はすべて表示名が駅名と同じ（学園都市だけ「南伯方学園都市」）。隣の駅との直線距離はキロ程表の差とほぼ合う（差は多くの区間で 1 割未満）。OpenAPI の `TrainData` は `formation`（整数）、`pos`（x, y, z）、`driver`（文字列）、`name` を持ち、手で書いた型と合う。
 
 ## 実装への影響
 

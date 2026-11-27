@@ -1,6 +1,6 @@
 // TripState を Svelte の runes で包む層。状態の書き換えはここを通る。
 // 画面は state を読むだけで、操作は dispatch(Command) で渡す。
-// アダプタ（位置・時計）は updatePosition / updateClock で渡す。
+// アダプタ（位置・時計・編成両数）は updatePosition / updateClock / updateCarCount で渡す。
 
 import { applyPosition, reduceClock, reduceTrip, type ClockEvent } from '../core/reduce.ts';
 import type { ClockState, Command, Position, TripState } from '../core/types.ts';
@@ -29,6 +29,13 @@ export class TripStore {
 
 	updatePosition = (position: Position): void => {
 		this.#state = applyPosition(this.#state, position);
+	};
+
+	/** 編成両数（WebCTC の編成から）。変わったときだけ差し替える */
+	updateCarCount = (carCount: number): void => {
+		const { train } = this.#state;
+		if (train.formation.carCount === carCount) return;
+		this.#state = { ...this.#state, train: { ...train, formation: { ...train.formation, carCount } } };
 	};
 
 	updateClock = (ev: ClockEvent): void => {

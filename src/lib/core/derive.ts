@@ -22,6 +22,8 @@ export const APPROACH_DISTANCE_M: Meters = 500;
 export const HAZARD_HYSTERESIS_M: Meters = 20;
 /** サーバー同期がこの時間途絶えたら端末時計へ切り替える。仮の値 */
 export const CLOCK_STALE_AFTER_MS = 10_000;
+/** 列車の座標が、駅を結んだ折れ線からこれ以上離れていたら測位不可にする（別の線路にいる、など）。仮の値 */
+export const POSITION_MAX_OFFSET_M: Meters = 60;
 
 // ---------------------------------------------------------------------------
 // 表示用の整形
@@ -297,4 +299,44 @@ export function nextHazardState(
   if (prev === "outside") return inside ? "inside" : "outside";
   const stillNear = zones.some((z) => kilopost >= lo(z) - marginM && kilopost <= hi(z) + marginM);
   return stillNear ? "inside" : "outside";
+}
+
+// ---------------------------------------------------------------------------
+// 座標 → キロ程
+// ---------------------------------------------------------------------------
+
+/** キロ程の基準点（駅の WayPoint）。x, z はワールド座標（1 ブロック = 1 m とみなす） */
+export interface KilopostAnchor {
+  kilopost: Meters;
+  x: number;
+  z: number;
+}
+
+/**
+ * ワールド座標をキロ程にする。基準点をキロ程の順に結んだ折れ線のうち、いちばん近い区間へ射影して内分する。
+ * 両端の区間は外へ延ばす（車庫・引上線など）。折れ線からの距離が maxOffset を超えたら null（測位不可）。
+ * ponytail: 区間を直線とみなす。曲線で誤差が出る区間は、基準点（WayPoint）を足して細かくする
+ */
+export function kilopostFromPos(
+  anchors: KilopostAnchor[],
+  x: number,
+  z: number,
+  maxOffset = POSITION_MAX_OFFSET_M,
+): { kilopost: Meters; offset: Meters } | null {
+  const a = [...anchors].sort((p, q) => p.kilopost - q.kilopost);
+  let best: { kilopost: Meters; offset: Meters } | null = null;
+  for (let i = 1; i < a.length; i++) {
+    const p = a[i - 1];
+    const q = a[i];
+    const dx = q.x - p.x;
+    const dz = q.z - p.z;
+    const len2 = dx * dx + dz * dz;
+    if (len2 === 0) continue;
+    let t = ((x - p.x) * dx + (z - p.z) * dz) / len2;
+    if (i > 1) t = Math.max(t, 0);
+    if (i < a.length - 1) t = Math.min(t, 1);
+    const offset = Math.hypot(x - (p.x + t * dx), z - (p.z + t * dz));
+    if (!best || offset < best.offset) best = { kilopost: Math.round(p.kilopost + t * (q.kilopost - p.kilopost)), offset };
+  }
+  return best && best.offset <= maxOffset ? best : null;
 }

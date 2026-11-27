@@ -23,6 +23,7 @@ src/lib/core/    型定義と純関数。フレームワーク非依存。テス
   reduce.ts      コマンドによる状態遷移
   core.test.ts   テスト
 src/lib/adapters/master-source.ts  MasterSource（起動時に /master/ のファイルを取り、マスタ・行路・時刻表にする）
+src/lib/adapters/webctc.ts  LiveSource（WebCTC の列車・WayPoint。自車の特定と座標 → キロ程の基準点）
 src/lib/adapters/dia-json/  ダイヤの JSON の 1 列車を Timetable にする
 src/lib/adapters/oud2/  .oud2 の読み取りと変換（時刻表には使わない。oud2 のダイヤを試すときのために残す）
 src/lib/state/   TripStore（runes で TripState を持ち、dispatch を受ける）
@@ -39,7 +40,7 @@ docs/            仕様・データ一覧・タスク・画像資料
 
 - テスト: `npm test`（Vitest。コア・oud2・UI バインディング・コントラストの検査を含む）
 - 型チェック: `npm run check`
-- 開発サーバー: `npm run dev`（`.claude/launch.json` の `dev`）
+- 開発サーバー: `npm run dev`（`.claude/launch.json` の `dev`）。WebCTC につなぐには `.env.local` に `WEBCTC_URL` を書く（`/api` を中継する。例は `.env.example`。URL はリポジトリに載せない）
 - ビルド: `npm run build`（Service Worker と manifest も出る）
 
 ## 守ること

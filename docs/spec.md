@@ -101,7 +101,7 @@ Screen（iPad 縦、黒背景）
 
 1. 起動すると行路の選択画面が出る。一覧は行路名（ダイヤの JSON の `work` のキー、例 `桜03S`）、始発〜終着、列車の本数。
 2. 行路を選ぶと、その行路の列車番号の並びが決まる（マスタ）。列車を選ぶと運転の画面に入る（M4。WebCTC との突き合わせまでは手で選ぶ）。ヘッダーの列車番号を押すと選び直せる。
-3. WebCTC の `/api/trains` から、`name`（RTM の編成の名前欄）が並びのどれかに一致する車両を自車にする。同じ番号が複数あるときは、`driver` が端末に覚えさせた Minecraft ID と一致するものにする。ID は初回に入力する。
+3. WebCTC の `/api/trains` から、`name`（RTM の編成の名前欄）が選んだ列車番号と一致する編成を自車にする。同じ番号が複数あるときは、運転士に選んでもらう（候補は運転士の Minecraft ID と両数。M5 で決定。ID の入力は必要になってから足す）。いちど特定した編成は編成 ID で追う。
 4. 折り返しなどで運転士が RTM 側で名前を書き換えたら、`name` の変化を検知し、行路の次の番号なら自動で次の列車に切り替える。
 5. 一致しないとき（行路にない番号、車両が見つからない）は、「WebCTC: 7003 / 行路: 7001」のように食い違いを画面に出し、手動で選べるようにする。黙って別の列車に合わせない。
 
@@ -208,6 +208,8 @@ stateDiagram-v2
 | 略図（`RouteDiagram`） | `position`、`master.signals`、`timetable`（分岐記号は仮に停車駅のキロ程） | 位置更新時 |
 | 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに読む | 1 Hz（秒の部分だけ再描画） |
 | 停車/発車・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)`。押すと `arrive`・`depart`（`atSec` は押した瞬間の補正後の時刻、`secondsOfDayAt`）・`undo` を dispatch | 状態遷移時 |
+| WebCTC の状態の帯（`TripScreen` の `liveMessage`） | ルートが `decideLive` の結果から作る文言（見つからない、食い違い「WebCTC: 7003 / 行路: 7001」、同じ番号が複数、つながらない）。押すと、食い違い・見つからないは行路の選択、複数は自車の選択を開く | 1 秒ごと |
+| 自車の選択（`FormationDialog`） | 同じ列車番号の編成の候補（運転士、両数、編成 ID）。選ぶとルートがその編成を追う | 候補が複数になったとき |
 | 開発用の操作（`DevPanel`。開発サーバーでだけ出す） | `position`・`clock`・`notices`。アダプタの代わりに `updatePosition`（キロ程のスライダー、測位の可否）、`updateClock`（同期・途絶）、`ackConfirmed`（受領の確定）を流す | 操作時 |
 
 ## 7. 外部とのつなぎ方
@@ -217,7 +219,7 @@ stateDiagram-v2
 | アダプタ | 役割 | 状態 |
 |---|---|---|
 | `MasterSource` | 時刻表・駅・速度制限などのマスタを `Timetable` と `Master` で返す。行路の一覧も返す | 実装済み（`httpMasterSource`。`/master/` のダイヤの JSON と CSV） |
-| `LiveSource` | 列車の位置・編成・在線を返す（WebCTC） | `docs/webctc-api.md` に沿って実装する（ポーリング中心） |
+| `LiveSource` | 列車の位置・編成・在線を返す（WebCTC） | 実装済み（`adapters/webctc.ts`。`/api/trains` を 1 秒ごとに取得、`/api/waypoints` を起動時に 1 回）。座標は駅の WayPoint を結んだ折れ線でキロ程にする（`kilopostFromPos`）。開発サーバーは `.env.local` の `WEBCTC_URL` へ `/api` を中継する |
 | `NoticeSource` | 通告の受信と受領の送信 | 自前のバックエンド（WebCTC と同じマシン、Node + SQLite が第一候補）。指令側の画面は同じアプリの `/dispatch`（`docs/tasks.md` の M6、M6b） |
 | `ClockSource` | サーバー時刻の取得 | 自前（WebCTC は時刻を返さない） |
 
