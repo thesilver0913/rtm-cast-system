@@ -2,7 +2,7 @@
 // ponytail: M4 で MasterSource に置き換える。編成・速度制限・停止位置目標・信号・浸水域は実マスタにないので空か仮の値
 // kiloposts.csv でキロ程が空の駅は「画面に出さない点」として時刻表から外す（始発・終着は残し、キロ程を補う）
 
-import type { Formation, Meters, TripState } from "../../core/types.ts";
+import type { Formation, Meters, StationMaster, Timetable, TripState } from "../../core/types.ts";
 import { buildStationMasters, listTrains, toTimetable, type TrainSummary } from "./convert.ts";
 import { parseOud2Line, type Oud2Line } from "./parse.ts";
 
@@ -38,6 +38,39 @@ export function fillKiloposts(names: string[], known: Record<string, Meters>): {
     estimated.push(n);
   });
   return { kiloposts, estimated };
+}
+
+/** 時刻表と駅マスタから、走行中の TripState を組む。実マスタにない編成・速度制限などは空か仮の値 */
+export function tripStateOf(a: {
+  trainNo: string;
+  destination: string;
+  formation?: Formation;
+  timetable: Timetable;
+  stations: StationMaster[];
+  kilopost: Meters;
+}): TripState {
+  return {
+    train: { trainNo: a.trainNo, destination: a.destination, formation: a.formation ?? { model: "", carCount: 2 } },
+    timetable: a.timetable,
+    master: { stations: a.stations, speedLimits: [], stopTargets: [], signals: [], hazardZones: [], trackMappings: [] },
+    notices: [],
+    position: { kilopost: a.kilopost, accuracy: 0, updatedAtMs: 0, valid: true },
+    clock: { source: "device", offsetMs: 0, lastSyncedAtMs: null },
+    phase: "running",
+    actuals: [],
+    selectedNoticeId: null,
+    hazard: "outside",
+  };
+}
+
+/** キロ程が空の点（始発・終着を除く）を外し、4 番目の停車駅の 700 m 手前を既定の現在位置にする */
+export function hideAndPlace(timetable: Timetable, estimated: string[], kilopost?: Meters) {
+  const all = timetable.stops;
+  const hidden = all.filter((s, i) => estimated.includes(s.station) && i > 0 && i < all.length - 1).map((s) => s.station);
+  const shown = { ...timetable, stops: all.filter((s) => !hidden.includes(s.station)) };
+  const stopStations = shown.stops.filter((s) => s.kind === "stop");
+  const target = stopStations[Math.min(3, stopStations.length - 1)];
+  return { timetable: shown, hidden, kilopost: kilopost ?? target.kilopost - 700 * shown.kilopostDirection };
 }
 
 export interface Oud2TripOptions {
@@ -76,37 +109,17 @@ export function tripFromOud2(oud2Text: string, csvText: string, opts: Oud2TripOp
   const converted = toTimetable(line, diaIndex, pick.trainIndex, { kiloposts });
   const { summary, issues } = converted;
   // kiloposts.csv でキロ程を空にした点（車庫・引上線・信号場など）は画面に出さない。始発・終着は残す
-  const all = converted.timetable.stops;
-  const hidden = all.filter((s, i) => estimated.includes(s.station) && i > 0 && i < all.length - 1).map((s) => s.station);
-  const timetable = { ...converted.timetable, stops: all.filter((s) => !hidden.includes(s.station)) };
-  const stopStations = timetable.stops.filter((s) => s.kind === "stop");
-  const target = stopStations[Math.min(3, stopStations.length - 1)];
-  const kilopost = opts.kilopost ?? target.kilopost - 700 * timetable.kilopostDirection;
+  const { timetable, hidden, kilopost } = hideAndPlace(converted.timetable, estimated, opts.kilopost);
 
   return {
-    state: {
-      train: {
-        trainNo: summary.number,
-        destination: summary.destination,
-        formation: opts.formation ?? { model: "", carCount: 2 },
-      },
+    state: tripStateOf({
+      trainNo: summary.number,
+      destination: summary.destination,
+      formation: opts.formation,
       timetable,
-      master: {
-        stations: buildStationMasters(line, kiloposts),
-        speedLimits: [],
-        stopTargets: [],
-        signals: [],
-        hazardZones: [],
-        trackMappings: [],
-      },
-      notices: [],
-      position: { kilopost, accuracy: 0, updatedAtMs: 0, valid: true },
-      clock: { source: "device", offsetMs: 0, lastSyncedAtMs: null },
-      phase: "running",
-      actuals: [],
-      selectedNoticeId: null,
-      hazard: "outside",
-    },
+      stations: buildStationMasters(line, kiloposts),
+      kilopost,
+    }),
     summary,
     trains,
     estimated,
