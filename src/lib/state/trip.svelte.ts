@@ -20,6 +20,9 @@ export class TripStore {
 		return this.#state;
 	}
 
+	/** その操作がいま有効か（無効な操作は状態を変えない）。ボタンの有効・無効に使う */
+	can = (cmd: Command): boolean => reduceTrip(this.#state, cmd) !== this.#state;
+
 	dispatch = (cmd: Command): void => {
 		this.#state = reduceTrip(this.#state, cmd);
 	};

@@ -9,6 +9,7 @@ import type {
   Meters,
   Notice,
   SecondsOfDay,
+  SpeedLimit,
   StopTime,
   Timetable,
 } from "./types.ts";
@@ -161,6 +162,26 @@ export function isApproaching(
 ): boolean {
   const d = distanceToFocus(tt, kilopost, actuals);
   return d !== null && d <= thresholdM;
+}
+
+/**
+ * 速度制限標に出す制限。現在位置からフォーカス駅までの間にかかる、いちばん手前の制限。
+ * 制限区間の中にいる間も出す。フォーカス駅がなければ null。
+ */
+export function upcomingSpeedLimit(
+  tt: Timetable,
+  limits: SpeedLimit[],
+  kilopost: Meters,
+  actuals: Actual[] = [],
+): SpeedLimit | null {
+  const i = focusIndex(tt, kilopost, actuals);
+  if (i < 0) return null;
+  const ahead = (k: Meters) => (k - kilopost) * tt.kilopostDirection;
+  const focus = ahead(tt.stops[i].kilopost);
+  const near = (l: SpeedLimit) => Math.min(ahead(l.fromKilopost), ahead(l.toKilopost));
+  const far = (l: SpeedLimit) => Math.max(ahead(l.fromKilopost), ahead(l.toKilopost));
+  const hits = limits.filter((l) => far(l) >= 0 && near(l) <= focus).sort((a, b) => near(a) - near(b));
+  return hits[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------

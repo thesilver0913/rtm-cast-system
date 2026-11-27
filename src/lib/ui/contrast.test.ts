@@ -14,7 +14,23 @@ const LARGE = 3;
 const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-text', 'color-bg', MAIN],
 	['color-text', 'color-surface-1', MAIN],
-	['color-text', 'color-surface-2', MAIN]
+	['color-text', 'color-surface-2', MAIN],
+	// 補助の文字（通告カード、通過駅、単位、無効なボタン）
+	['color-text-secondary', 'color-bg', TEXT],
+	['color-text-secondary', 'color-surface-1', TEXT],
+	['color-text-secondary', 'color-surface-2', TEXT],
+	// 図形と枠（通過駅の枠、略図の線、平常の浸水域タグ、選択・フォーカスの枠、ヘッダーのアイコン）
+	['color-gray', 'color-bg', LARGE],
+	['color-gray', 'color-surface-1', LARGE],
+	['color-blue', 'color-bg', LARGE],
+	['color-blue', 'color-surface-1', LARGE],
+	// 色の面の上の文字（停車ボタン、停チップ、着線のハイライト、未受領バッジ、停止位置）
+	['color-text', 'color-blue', TEXT],
+	['color-text', 'color-red', TEXT],
+	['color-bg', 'color-orange', TEXT],
+	// 標識（白地に黒の数字、赤縁の白い菱形）
+	['color-bg', 'color-text', MAIN],
+	['color-red', 'color-text', LARGE]
 ];
 
 const vars = parseColorVars(readFileSync(new URL('./colors.css', import.meta.url), 'utf8'));

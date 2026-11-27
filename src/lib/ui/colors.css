@@ -1,11 +1,16 @@
 /*
  * 画面の色はすべてここで定義する。.svelte に色を直書きしない。
  * 文字と背景の組み合わせは contrast.test.ts の PAIRS に登録して検査する。
- * 色の意味は docs/spec.md の「デザイン言語」に従う（青・赤・橙・灰は M2 で足す）。
+ * 色の意味は docs/spec.md の「デザイン言語」に従う。
  */
 :root {
-	--color-bg: #000000; /* 背景（純黒） */
+	--color-bg: #000000; /* 背景（純黒）。白地の上の黒文字にも使う */
 	--color-surface-1: #1c1c1e; /* 持ち上げた面 */
 	--color-surface-2: #2c2c2e; /* さらに持ち上げた面 */
-	--color-text: #ffffff; /* 主情報（白） */
+	--color-text: #ffffff; /* 主情報（白）。標識の白地にも使う */
+	--color-text-secondary: #a1a1a6; /* 補助の文字・通過駅 */
+	--color-gray: #6e6e73; /* 通過・非活性の図形と枠 */
+	--color-blue: #0a6fe0; /* 主操作・停車・選択 */
+	--color-red: #d0021b; /* 未受領（要対応）、番線の菱形の縁 */
+	--color-orange: #ff9f0a; /* 補助属性（停止位置） */
 }

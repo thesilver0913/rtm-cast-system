@@ -1,0 +1,149 @@
+<script lang="ts">
+	import { formatClockParts, type DisplayedTrack } from '../core/derive.ts';
+	import type { StopPosition, StopTime } from '../core/types.ts';
+
+	let { stop, focused, track }: { stop: StopTime; focused: boolean; track?: DisplayedTrack } = $props();
+
+	const POSITION: Record<StopPosition, string> = { all: '全車', front: '前寄', rear: '後寄' };
+	const arrival = $derived(stop.arrival === null ? null : formatClockParts(stop.arrival));
+</script>
+
+<article class="card" class:focused aria-current={focused ? 'location' : undefined}>
+	<span class="name">{stop.station}</span>
+	{#if stop.kind === 'stop'}
+		<span class="chip">停</span>
+	{/if}
+	{#if focused && track}
+		<span class="track" class:highlighted={track.highlighted}>{track.track}</span>
+		{#if stop.platform !== null}
+			<svg class="platform" viewBox="0 0 100 100" role="img" aria-label="{stop.platform}番線">
+				<path d="M50 5 95 50 50 95 5 50Z" />
+				<text x="50" y="52">{stop.platform}</text>
+			</svg>
+		{/if}
+		{#if arrival}
+			<span class="arrival">{arrival.hm}<small>{arrival.sec}</small><small>着</small></span>
+		{/if}
+		{#if stop.stopPosition}
+			<span class="stop-position" aria-label="停止位置 {POSITION[stop.stopPosition]}">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<circle cx="12" cy="12" r="11" />
+					<path d="M5 17 17 5M8 19 19 8" />
+				</svg>
+				<span class="label">{POSITION[stop.stopPosition]}</span>
+			</span>
+		{/if}
+	{/if}
+</article>
+
+<style>
+	.card {
+		display: grid;
+		grid-template-columns: 1fr auto 1.3fr;
+		align-items: center;
+		height: 84px;
+		margin: 0 4%;
+		padding: 0 24px;
+		box-sizing: border-box;
+		border-radius: 14px;
+		background: var(--color-surface-2);
+	}
+	.name {
+		font-size: 26px;
+		font-weight: 600;
+		color: var(--color-text-secondary);
+	}
+	.chip {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 40px;
+		border-radius: 5px;
+		background: var(--color-blue);
+		font-size: 28px;
+		font-weight: 700;
+	}
+	.card.focused {
+		grid-template-columns: 1fr auto auto auto;
+		grid-template-rows: auto auto;
+		column-gap: 18px;
+		height: 200px;
+		margin: 0;
+		padding: 18px 24px;
+		border: 4px solid var(--color-blue);
+		background: var(--color-bg);
+	}
+	.focused .name {
+		font-size: 44px;
+		font-weight: 700;
+		color: var(--color-text);
+	}
+	.focused .chip {
+		width: 56px;
+		height: 60px;
+		font-size: 44px;
+	}
+	.track {
+		padding: 0 6px;
+		border-radius: 6px;
+		font-size: 40px;
+		font-weight: 700;
+	}
+	.track.highlighted {
+		background: var(--color-blue);
+	}
+	.platform {
+		width: 104px;
+		height: 104px;
+	}
+	.platform path {
+		fill: var(--color-text);
+		stroke: var(--color-red);
+		stroke-width: 5;
+		stroke-linejoin: round;
+	}
+	.platform text {
+		fill: var(--color-bg);
+		font-size: 44px;
+		font-weight: 700;
+		text-anchor: middle;
+		dominant-baseline: middle;
+	}
+	.arrival {
+		grid-column: 1 / 3;
+		font-size: 36px;
+		font-weight: 700;
+	}
+	.arrival small {
+		margin-left: 8px;
+		font-size: 22px;
+	}
+	.stop-position {
+		grid-column: 3 / 5;
+		justify-self: end;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 6px 12px 6px 18px;
+		border-radius: 4px;
+		background: var(--color-orange);
+		color: var(--color-bg);
+	}
+	.stop-position svg {
+		width: 38px;
+		height: 38px;
+	}
+	.stop-position circle {
+		fill: var(--color-bg);
+	}
+	.stop-position path {
+		stroke: var(--color-orange);
+		stroke-width: 1.5;
+	}
+	.label {
+		writing-mode: vertical-rl;
+		font-size: 18px;
+		font-weight: 700;
+		line-height: 1;
+	}
+</style>

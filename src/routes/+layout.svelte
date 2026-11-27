@@ -20,5 +20,8 @@
 		margin: 0;
 		background: var(--color-bg);
 		color: var(--color-text);
+		font-family: -apple-system, 'SF Pro Text', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', system-ui, sans-serif;
+		font-variant-numeric: tabular-nums;
+		-webkit-font-smoothing: antialiased;
 	}
 </style>

@@ -1,0 +1,82 @@
+<script lang="ts">
+	import { clockSourceAt, correctedNowMs, formatClockHMS } from '../core/derive.ts';
+	import type { ClockState, RunPhase } from '../core/types.ts';
+
+	let {
+		clock,
+		phase,
+		canUndo,
+		canAct
+	}: { clock: ClockState; phase: RunPhase; canUndo: boolean; canAct: boolean } = $props();
+
+	// 端末の時刻は画面の側で刻む（コアは時刻を引数で受け取る）
+	let now = $state(Date.now());
+	$effect(() => {
+		const id = setInterval(() => (now = Date.now()), 250);
+		return () => clearInterval(id);
+	});
+
+	const shown = $derived(formatClockHMS(correctedNowMs(clock, now)));
+	const fromDevice = $derived(clockSourceAt(clock, now) === 'device');
+</script>
+
+<div class="bar">
+	<time class="clock">
+		{shown.hm}<small>{shown.sec}</small>
+		{#if fromDevice}<span class="source" title="サーバーと同期していない">端末</span>{/if}
+	</time>
+	<!-- 操作は M3 で付ける -->
+	<button type="button" class="undo" disabled={!canUndo}>戻る</button>
+	<button type="button" class="act" disabled={!canAct}>{phase === 'stopped' ? '発車' : '停車'}</button>
+</div>
+
+<style>
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		height: 100%;
+		padding: 0 24px 0 50px;
+		box-sizing: border-box;
+		background: var(--color-bg);
+	}
+	.clock {
+		display: flex;
+		align-items: baseline;
+		margin-right: auto;
+		font-size: 62px;
+		font-weight: 700;
+		line-height: 1;
+	}
+	.clock small {
+		margin-left: 10px;
+		font-size: 36px;
+	}
+	.source {
+		margin-left: 10px;
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--color-text-secondary);
+	}
+	button {
+		height: 54px;
+		border: none;
+		border-radius: 10px;
+		font: inherit;
+		font-size: 18px;
+		font-weight: 600;
+		color: var(--color-text);
+	}
+	.undo {
+		width: 112px;
+		background: var(--color-surface-2);
+	}
+	.act {
+		width: 160px;
+		background: var(--color-blue);
+	}
+	button:disabled {
+		background: var(--color-surface-2);
+		color: var(--color-text-secondary);
+	}
+</style>

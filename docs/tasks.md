@@ -15,12 +15,13 @@
 - `TripState` を Svelte のストア（runes）で包み、`dispatch(cmd)` で `reduceTrip` を呼ぶ層を作る。
 - 完了の条件: コアに Svelte への依存が入っていない。ストアのテストがある。
 
-## M2 静的な画面（サンプルデータで）
+## M2 静的な画面（サンプルデータで）（済み）
 
 - 参考画面（`docs/assets/reference-screen.png`）と同じ見た目を、`data/sample/trip.json` で再現する。
 - 部品: `HeaderBar`、`NoticeStrip`/`NoticeCard`、`ContextBar`、`TimetableStrip`、`PerspectiveLane`/`StationCard`、`RouteDiagram`、`ActionBar`。構造は spec.md の「画面構造」。
 - 色・角丸・文字は spec.md の「デザイン言語」に従う。色は CSS 変数に切り出す。
 - 完了の条件: iPad 縦（820×1180）の表示が参考画面と並べて見比べられる。フォーカス駅・通過駅・未受領バッジの各状態が出る。
+- 実際: 部品は `src/lib/ui/`。サンプルの読み込みは仮の `src/lib/sample.ts`（M4 で `MasterSource` に置き換える）。速度制限標の導出 `upcomingSpeedLimit` と、ボタンの有効・無効に使う `TripStore.can` を足した。開発時はコンソールの `__trip` から `updatePosition` や `dispatch` を呼べ、接近・停車・発車・浸水域・測位不可・通告の選択で画面が描き直されることを確かめた（M1 の残り）。ボタンにはまだ操作を付けていない（M3）。参考画面との違い: 停車ボタンは接近前なので無効（灰色）で出る。四日市の発はサンプルの値（.42 30）。分岐記号は分岐のマスタがないので停車駅のキロ程に描いている。
 
 ## M3 操作と状態遷移
 

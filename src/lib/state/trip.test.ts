@@ -52,3 +52,14 @@ test('時計は最初の同期で server になる', () => {
 	store.updateClock({ type: 'sync', serverNowMs: 2_000, deviceNowMs: 1_000 });
 	expect(store.state.clock).toEqual({ source: 'server', offsetMs: 1_000, lastSyncedAtMs: 1_000 });
 });
+
+test('can は操作がいま有効かを返し、状態は変えない', () => {
+	const store = new TripStore(initial());
+	const before = store.state;
+	expect(store.can({ type: 'arrive', atSec: 49295 })).toBe(false); // 接近前
+	expect(store.can({ type: 'undo' })).toBe(false); // 取り消す実績がない
+	expect(store.can({ type: 'selectNotice', id: 'n-2001' })).toBe(true);
+	expect(store.state).toBe(before);
+	store.updatePosition({ kilopost: 13600, accuracy: 5, updatedAtMs: 1, valid: true });
+	expect(store.can({ type: 'arrive', atSec: 49295 })).toBe(true);
+});

@@ -18,6 +18,7 @@ import {
   nextHazardState,
   segmentSeconds,
   sortNotices,
+  upcomingSpeedLimit,
   validateTimetable,
 } from "./derive.ts";
 import { applyPosition, reduceClock, reduceTrip } from "./reduce.ts";
@@ -244,4 +245,18 @@ test("浸水域のタグは境界でちらつかない", () => {
   expect(nextHazardState("outside", 20000, zones)).toBe("inside");
   expect(nextHazardState("inside", 19990, zones)).toBe("inside"); // 幅の内側
   expect(nextHazardState("inside", 19979, zones)).toBe("outside"); // 幅を超えて離れた
+});
+
+test("速度制限標は、現在位置からフォーカス駅までの間にかかる制限を出す", () => {
+  const { timetable: tt, master } = initialState();
+  const limits = master.speedLimits; // 13500〜13900 m、70 km/h
+  expect(upcomingSpeedLimit(tt, limits, 13232)?.kmh).toBe(70); // 手前
+  expect(upcomingSpeedLimit(tt, limits, 13700)?.kmh).toBe(70); // 区間の中
+  expect(upcomingSpeedLimit(tt, limits, 13950)).toBeNull(); // 通り過ぎた
+  expect(upcomingSpeedLimit(tt, limits, 15000)).toBeNull(); // 次のフォーカス駅（南四日市）までにはない
+  // 下り向き（キロ程が減る）でも同じ
+  const down = { ...tt, kilopostDirection: -1 as const, stops: [...tt.stops].reverse() };
+  const downLimits = [{ fromKilopost: 14100, toKilopost: 14300, kmh: 45, temporary: false }];
+  expect(upcomingSpeedLimit(down, downLimits, 14500)?.kmh).toBe(45); // フォーカス駅は四日市（14000 m）
+  expect(upcomingSpeedLimit(down, limits, 14500)).toBeNull(); // 駅の先の制限は出さない
 });

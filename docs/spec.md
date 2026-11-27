@@ -40,6 +40,8 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 浸水域の境界の幅 | 20 m | 仮の値（`HAZARD_HYSTERESIS_M`） |
 | 同期途絶の判定 | 10 秒 | 仮の値（`CLOCK_STALE_AFTER_MS`） |
 | 停車ボタンが有効な状態 | 停車駅接近中のみ | 駅の外での誤記録を防ぐため |
+| 浸水域内のタグの色 | 橙（黒い文字） | 赤は未受領（要対応）の意味に取っておくため |
+| 略図の分岐記号の位置 | 停車駅のキロ程（仮） | 分岐のマスタがないため。実マスタを入れる M4 で見直す |
 
 ## 2. デザイン言語
 
@@ -176,15 +178,20 @@ stateDiagram-v2
                           [停車/発車][戻る][通告タップ] ─┘（Command → 状態遷移）
 ```
 
+部品は `src/lib/ui/`、組み立ては `src/routes/+page.svelte`。
+
 | 部品 | 束縛先 | 更新 |
 |---|---|---|
-| 時計 | `clock` | 1 Hz（秒の部分だけ再描画） |
-| キロ程・現在位置矢印 | `position` | 約 1 Hz（補間で滑らかに） |
-| ストリップ・レーン・略図 | `timetable`、フォーカス駅 | フォーカス駅が変わったとき |
-| 通告カード | `notices`、`selectedNoticeId` | push 受信時、タップ時 |
-| 速度制限標 | `master.speedLimits` | マスタ更新時 |
-| 浸水域タグ | `position`、`master.hazardZones` | 位置更新時 |
-| 停車/発車ボタン | `phase` | 状態遷移時 |
+| ヘッダー（`HeaderBar`） | `train`、`master.sectionSpeeds`、`master.stations`（略称） | マスタ更新時 |
+| 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId` | push 受信時、タップ時 |
+| 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
+| 浸水域タグ（`ContextBar`） | `hazard`（`applyPosition` が `position` と `master.hazardZones` から更新） | 位置更新時 |
+| ストリップ（`TimetableStrip`） | `timetable`、フォーカス駅（`focusIndex`）、駅間時分（`segmentSeconds`） | フォーカス駅が変わったとき |
+| レーン（`PerspectiveLane`/`StationCard`） | `timetable`、フォーカス駅、着線（`displayedTrack`：`notices`、`selectedNoticeId`） | フォーカス駅・選択が変わったとき |
+| 速度制限標（`PerspectiveLane`） | `master.speedLimits`、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
+| 略図（`RouteDiagram`） | `position`、`master.signals`、`timetable`（分岐記号は仮に停車駅のキロ程） | 位置更新時 |
+| 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに読む | 1 Hz（秒の部分だけ再描画） |
+| 停車/発車・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)` | 状態遷移時 |
 
 ## 7. 外部とのつなぎ方
 
