@@ -9,6 +9,7 @@ import {
   distanceToFocus,
   focusIndex,
   formatClockHMS,
+  secondsOfDayAt,
   formatClockParts,
   formatKilopost,
   formatSegment,
@@ -61,6 +62,11 @@ test("時計の整形（日本時間）", () => {
   // 2026-06-22 04:08:03Z = 13:08:03 JST
   const ms = Date.UTC(2026, 5, 22, 4, 8, 3);
   expect(formatClockHMS(ms)).toEqual({ hm: "13:08", sec: "03" });
+});
+
+test("実績の時刻は日本時間の 0 時からの秒", () => {
+  expect(secondsOfDayAt(Date.UTC(2026, 5, 22, 4, 8, 3, 900))).toBe(13 * 3600 + 8 * 60 + 3);
+  expect(secondsOfDayAt(Date.UTC(2026, 5, 21, 15, 0, 5))).toBe(5); // 0:00:05 JST
 });
 
 // --- 時刻表 -----------------------------------------------------------------

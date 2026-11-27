@@ -3,14 +3,18 @@
 	import type { Notice } from '../core/types.ts';
 	import NoticeCard from './NoticeCard.svelte';
 
-	let { notices, selectedNoticeId }: { notices: Notice[]; selectedNoticeId: string | null } = $props();
+	let {
+		notices,
+		selectedNoticeId,
+		ontap
+	}: { notices: Notice[]; selectedNoticeId: string | null; ontap: (notice: Notice) => void } = $props();
 
 	const sorted = $derived(sortNotices(notices));
 </script>
 
 <section class="strip" aria-label="通告">
 	{#each sorted as notice, i (notice.id)}
-		<NoticeCard {notice} large={i === 0} selected={notice.id === selectedNoticeId} />
+		<NoticeCard {notice} large={i === 0} selected={notice.id === selectedNoticeId} ontap={() => ontap(notice)} />
 	{/each}
 </section>
 

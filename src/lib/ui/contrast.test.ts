@@ -21,6 +21,8 @@ const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-text-secondary', 'color-surface-2', TEXT],
 	// 図形と枠（通過駅の枠、略図の線、平常の浸水域タグ、選択・フォーカスの枠、ヘッダーのアイコン）。
 	// 情報を持たない区切り線と面の境（時刻表の軸線、道の面と切れ目）は対象外（spec.md の「デザイン言語」）
+	// 枠は外側の面に対して測る。通告カードの選択の枠は、外側のストリップ（surface-1）と 3.54:1。
+	// 内側のカードの地（surface-2）とは 2.90:1 だが、外側で満たすのでよい（ユーザー確認済み）
 	['color-gray', 'color-bg', LARGE],
 	['color-gray', 'color-surface-1', LARGE],
 	['color-blue', 'color-bg', LARGE],

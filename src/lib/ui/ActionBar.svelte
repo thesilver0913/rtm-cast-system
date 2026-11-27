@@ -1,13 +1,24 @@
 <script lang="ts">
-	import { clockSourceAt, correctedNowMs, formatClockHMS } from '../core/derive.ts';
-	import type { ClockState, RunPhase } from '../core/types.ts';
+	import { clockSourceAt, correctedNowMs, formatClockHMS, secondsOfDayAt } from '../core/derive.ts';
+	import type { ClockState, Command, RunPhase } from '../core/types.ts';
 
 	let {
 		clock,
 		phase,
 		canUndo,
-		canAct
-	}: { clock: ClockState; phase: RunPhase; canUndo: boolean; canAct: boolean } = $props();
+		canAct,
+		dispatch
+	}: {
+		clock: ClockState;
+		phase: RunPhase;
+		canUndo: boolean;
+		canAct: boolean;
+		dispatch: (cmd: Command) => void;
+	} = $props();
+
+	// 実績の時刻は押した瞬間の補正後の時刻
+	const act = () =>
+		dispatch({ type: phase === 'stopped' ? 'depart' : 'arrive', atSec: secondsOfDayAt(correctedNowMs(clock, Date.now())) });
 
 	// 端末の時刻は画面の側で刻む（コアは時刻を引数で受け取る）
 	let now = $state(Date.now());
@@ -25,9 +36,8 @@
 		{shown.hm}<small>{shown.sec}</small>
 		{#if fromDevice}<span class="source" title="サーバーと同期していない">端末</span>{/if}
 	</time>
-	<!-- 操作は M3 で付ける -->
-	<button type="button" class="undo" disabled={!canUndo}>戻る</button>
-	<button type="button" class="act" disabled={!canAct}>{phase === 'stopped' ? '発車' : '停車'}</button>
+	<button type="button" class="undo" disabled={!canUndo} onclick={() => dispatch({ type: 'undo' })}>戻る</button>
+	<button type="button" class="act" disabled={!canAct} onclick={act}>{phase === 'stopped' ? '発車' : '停車'}</button>
 </div>
 
 <style>

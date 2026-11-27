@@ -1,9 +1,12 @@
 <!-- 運転支援の画面全体。TripStore を受け取り、部品を並べる。データの入口（サンプル・実マスタ）はルート側で決める -->
 <script lang="ts">
 	import { focusIndex, sectionSpeedRows } from '../core/derive.ts';
+	import type { Notice } from '../core/types.ts';
 	import type { TripStore } from '../state/trip.svelte.ts';
+	import AckDialog from './AckDialog.svelte';
 	import ActionBar from './ActionBar.svelte';
 	import ContextBar from './ContextBar.svelte';
+	import DevPanel from './DevPanel.svelte';
 	import HeaderBar from './HeaderBar.svelte';
 	import NoticeStrip from './NoticeStrip.svelte';
 	import PerspectiveLane from './PerspectiveLane.svelte';
@@ -24,11 +27,25 @@
 	const speeds = $derived(
 		sectionSpeedRows(trip.timetable, trip.master.speedLimits, trip.master.stations, trip.position.kilopost)
 	);
+
+	// 確認ダイアログを出している通告（画面だけの一時的な状態）。閉じても選択は残す（spec.md 8 章の既定）
+	let askingId = $state<string | null>(null);
+	const asking = $derived(trip.notices.find((n) => n.id === askingId && n.status === 'unacked') ?? null);
+
+	// タップで選択し、未受領なら確認ダイアログも出す。選択中のカードをもう一度タップすると選択を外す
+	function tapNotice(notice: Notice) {
+		if (trip.selectedNoticeId === notice.id) {
+			store.dispatch({ type: 'selectNotice', id: null });
+			return;
+		}
+		store.dispatch({ type: 'selectNotice', id: notice.id });
+		if (notice.status === 'unacked') askingId = notice.id;
+	}
 </script>
 
 <main class="screen">
 	<HeaderBar train={trip.train} {speeds} />
-	<NoticeStrip notices={trip.notices} selectedNoticeId={trip.selectedNoticeId} />
+	<NoticeStrip notices={trip.notices} selectedNoticeId={trip.selectedNoticeId} ontap={tapNotice} />
 	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} />
 	<div class="area">
 		<div class="strip"><TimetableStrip timetable={trip.timetable} {focus} /></div>
@@ -40,10 +57,18 @@
 				phase={trip.phase}
 				canUndo={store.can({ type: 'undo' })}
 				canAct={store.can({ type: trip.phase === 'stopped' ? 'depart' : 'arrive', atSec: 0 })}
+				dispatch={store.dispatch}
 			/>
 		</div>
 	</div>
 </main>
+
+<AckDialog
+	notice={asking}
+	onack={() => asking && store.dispatch({ type: 'ackNotice', id: asking.id })}
+	onclose={() => (askingId = null)}
+/>
+{#if import.meta.env.DEV}<DevPanel {store} />{/if}
 
 <style>
 	.screen {

@@ -72,6 +72,12 @@ export function correctedNowMs(clock: ClockState, deviceNowMs: number): number {
   return deviceNowMs + clock.offsetMs;
 }
 
+/** 補正後の時刻(ms)を 0 時からの秒にする（停車・発車の実績に使う）。既定は日本時間
+ * ponytail: 24 時を過ぎる列車でも 0 時からの秒になる。遅延の計算を足すときに時刻表の 24 時超へ揃える */
+export function secondsOfDayAt(nowMs: number, timeZoneOffsetMin = 540): SecondsOfDay {
+  return Math.floor((nowMs / 1000 + timeZoneOffsetMin * 60) % 86400);
+}
+
 /** 現在の取得元。同期が途絶えていたら "device"。オフセットは最後の値を保持する */
 export function clockSourceAt(clock: ClockState, deviceNowMs: number): "server" | "device" {
   if (clock.source === "device" || clock.lastSyncedAtMs === null) return "device";

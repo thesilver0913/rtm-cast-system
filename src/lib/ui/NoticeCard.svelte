@@ -1,22 +1,27 @@
 <script lang="ts">
 	import type { Notice } from '../core/types.ts';
 
-	let { notice, large, selected }: { notice: Notice; large: boolean; selected: boolean } = $props();
+	let {
+		notice,
+		large,
+		selected,
+		ontap
+	}: { notice: Notice; large: boolean; selected: boolean; ontap: () => void } = $props();
 
 	const STATUS = { unacked: '未受領', acking: '送信中', acked: '受領済' } as const;
 </script>
 
-<article class="card" class:large class:selected>
+<button type="button" class="card" class:large class:selected aria-pressed={selected} onclick={ontap}>
 	<span class="status {notice.status}">{STATUS[notice.status]}</span>
-	<p class="number">第{notice.number}号</p>
+	<span class="number">第{notice.number}号</span>
 	{#if notice.kind.type === 'trackChange'}
-		<p class="kind">着発線変更</p>
-		<p class="body">{notice.kind.station}<br />{notice.kind.track}</p>
+		<span class="kind">着発線変更</span>
+		<span class="body">{notice.kind.station}<br />{notice.kind.track}</span>
 	{:else}
-		<p class="kind">{notice.kind.title}</p>
-		<p class="body">{notice.kind.body}</p>
+		<span class="kind">{notice.kind.title}</span>
+		<span class="body">{notice.kind.body}</span>
 	{/if}
-</article>
+</button>
 
 <style>
 	.card {
@@ -29,6 +34,13 @@
 		border-radius: 12px;
 		background: var(--color-surface-2);
 		overflow: hidden;
+		font: inherit;
+		color: var(--color-text);
+		text-align: left;
+		/* ボタンは中身を上下の中央に置くので、上から積む */
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
 	}
 	.card.large {
 		width: 150px;
@@ -37,8 +49,10 @@
 	.card.selected {
 		border-color: var(--color-blue);
 	}
-	p {
-		margin: 0;
+	.number,
+	.kind,
+	.body {
+		display: block;
 	}
 	.status {
 		display: inline-block;

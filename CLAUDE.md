@@ -56,7 +56,6 @@ docs/            仕様・データ一覧・タスク・画像資料
 - 決定済み: 使うダイヤは `data/master/shin-renshu-24h.json` の新練習ダイヤ（時刻表と行路。oud2 の減便ダイヤから切り替え。形は `docs/data-sources.md`）、キロ程は手作りの `data/master/kiloposts.csv`、列車番号は RTM の編成のエンティティ名に入れる運用。確認済み: その名前は `TrainData.name` で WebCTC の Web 画面に出る。未確認: JSON の列車番号の括弧の数字（おそらく行路番号）と `cars`・`ops` の意味。oud2 の読み方は `docs/oud2-format.md`。
 - WebCTC は API をソースで確認済み（`docs/webctc-api.md`）。信号の現示は画面に出さないので取得しない（決定）。
 - 通告の種類（着線変更と自由文のほかに、徐行・運転停止などを足すか）。バックエンドの置き場と指令側の画面は決定済み（`docs/tasks.md` の M6、M6b）。
-- 通告タップ後に確認ダイアログを閉じたとき、選択状態を残すか（既定は残す）。
 
 ## 制作の必須事項
 

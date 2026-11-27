@@ -22,7 +22,7 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | ヘッダーの区間速度 | 速度制限のマスタ（`Master.speedLimits`）の `kind: "section"` から出す。現在位置を含む区間から進行方向へ 2 区間。区間の端は最寄りの駅の略称 |
 | 大数字「2」 | 自車の編成両数。数字のみを表示し、`aria-label` は「編成2両」 |
 | 通告カード | 先頭の1枚だけを大きく、残りは右へ並べる。並びは未受領が先頭 |
-| 通告のタップ | カードを選択してハイライトし、同時に受領の確認ダイアログを出す。ダイアログで「受領」を押したときだけ受領する |
+| 通告のタップ | カードを選択してハイライトし、同時に受領の確認ダイアログを出す。ダイアログで「受領」を押したときだけ受領する。ダイアログを閉じても選択は残す。受領済み・送信中のカードはタップしても選択だけ。選択中のカードをもう一度タップすると選択を外す |
 | 着線の表示 | 通告を選択している間は通告の値（ハイライト付き）。選択していなければダイヤの値。未受領でも、選択しない限りダイヤの値のまま |
 | 「停車」ボタン | 押すと着時刻の実績を記録し、ボタンが「発車」に切り替わる |
 | 「発車」ボタン | 押すと発時刻の実績を記録し、走行中に戻る |
@@ -197,7 +197,8 @@ stateDiagram-v2
 | 部品 | 束縛先 | 更新 |
 |---|---|---|
 | ヘッダー（`HeaderBar`） | `train`、区間速度（`sectionSpeedRows`：`master.speedLimits` の区間、`master.stations` の略称、`position`） | 位置更新時 |
-| 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId` | push 受信時、タップ時 |
+| 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId`。タップは `TripScreen` が `selectNotice` を dispatch し、未受領なら確認ダイアログを出す。選択中のカードをもう一度タップすると `selectNotice(null)` | push 受信時、タップ時 |
+| 受領の確認ダイアログ（`AckDialog`） | 確認中の通告（`TripScreen` の画面だけの一時状態。未受領のときだけ出す）。「受領」で `ackNotice` を dispatch。「閉じる」・Esc では選択を残す | タップ時、受領時 |
 | 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
 | 浸水域タグ（`ContextBar`） | `hazard`（`applyPosition` が `position` と `master.hazardZones` から更新） | 位置更新時 |
 | ストリップ（`TimetableStrip`） | `timetable`、フォーカス駅（`focusIndex`）、駅間時分（`segmentSeconds`） | フォーカス駅が変わったとき |
@@ -205,7 +206,8 @@ stateDiagram-v2
 | 速度制限標（`PerspectiveLane`） | `master.speedLimits` の `kind: "restriction"`、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
 | 略図（`RouteDiagram`） | `position`、`master.signals`、`timetable`（分岐記号は仮に停車駅のキロ程） | 位置更新時 |
 | 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに読む | 1 Hz（秒の部分だけ再描画） |
-| 停車/発車・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)` | 状態遷移時 |
+| 停車/発車・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)`。押すと `arrive`・`depart`（`atSec` は押した瞬間の補正後の時刻、`secondsOfDayAt`）・`undo` を dispatch | 状態遷移時 |
+| 開発用の操作（`DevPanel`。開発サーバーでだけ出す） | `position`・`clock`・`notices`。アダプタの代わりに `updatePosition`（キロ程のスライダー、測位の可否）、`updateClock`（同期・途絶）、`ackConfirmed`（受領の確定）を流す | 操作時 |
 
 ## 7. 外部とのつなぎ方
 
@@ -220,6 +222,8 @@ stateDiagram-v2
 
 PWA の条件: HTTPS が必須（WebCTC は SSL を扱わないので cloudflared などのプロキシを使う）。WebCTC とオリジンが異なると CORS の問題が出るので、リバースプロキシで同一オリジンにするのが安全。
 
+配り方（決定）: Minecraft サーバーのマシンで Node のプロセスを 1 つ動かし、画面の配信・WebCTC への中継・通告と実績のバックエンドを兼ねる。HTTPS は Cloudflare Tunnel で付ける。運転士には URL を渡し、iPad の「ホーム画面に追加」で使ってもらう（`docs/tasks.md` の M7）。
+
 ## 8. 未確認・未決
 
 | 項目 | 内容 |
@@ -228,4 +232,3 @@ PWA の条件: HTTPS が必須（WebCTC は SSL を扱わないので cloudflare
 | 信号の現示 | 画面は「場」の記号（位置）だけを出す。現示は取得しない（決定） |
 | 通告の種類 | 着線変更と自由文は決定済み。徐行・運転停止などを足すか未決 |
 | 時刻の基準 | 実時間かゲーム内時間か。実時間で進めているが、ゲーム内時間を使う場合は変更が必要 |
-| 通告タップの操作 | 選択のハイライトと確認ダイアログを同時に出す解釈で実装した。ダイアログを閉じたとき、選択状態を残すかは要確認（既定は残す） |
