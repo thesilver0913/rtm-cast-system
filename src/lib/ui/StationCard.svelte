@@ -48,16 +48,22 @@
 		border-radius: 14px;
 		background: var(--color-surface-2);
 	}
+	.name,
+	.chip,
+	.track,
+	.arrival {
+		text-box: trim-both cap alphabetic;
+	}
 	.name {
+		white-space: nowrap;
 		font-size: 26px;
 		font-weight: 600;
 		color: var(--color-text-secondary);
 	}
 	.chip {
-		display: grid;
-		place-items: center;
 		width: 36px;
-		height: 40px;
+		padding: 10px 0;
+		text-align: center;
 		border-radius: 5px;
 		background: var(--color-blue);
 		font-size: 28px;
@@ -66,7 +72,7 @@
 	.card.focused {
 		grid-template-columns: 1fr auto auto auto;
 		grid-template-rows: auto auto;
-		column-gap: 18px;
+		column-gap: 14px;
 		height: 200px;
 		margin: 0;
 		padding: 18px 24px;
@@ -80,11 +86,12 @@
 	}
 	.focused .chip {
 		width: 56px;
-		height: 60px;
+		padding: 14px 0;
 		font-size: 44px;
 	}
 	.track {
-		padding: 0 6px;
+		padding: 10px 6px;
+		white-space: nowrap;
 		border-radius: 6px;
 		font-size: 40px;
 		font-weight: 700;
@@ -93,8 +100,8 @@
 		background: var(--color-blue);
 	}
 	.platform {
-		width: 104px;
-		height: 104px;
+		width: 96px;
+		height: 96px;
 	}
 	.platform path {
 		fill: var(--color-text);

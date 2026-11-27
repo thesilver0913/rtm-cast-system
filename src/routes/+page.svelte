@@ -9,12 +9,14 @@
 	import PerspectiveLane from '#lib/ui/PerspectiveLane.svelte';
 	import RouteDiagram from '#lib/ui/RouteDiagram.svelte';
 	import TimetableStrip from '#lib/ui/TimetableStrip.svelte';
+	import { checkTextInsets } from '#lib/ui/text-inset.ts';
 
 	const initial = sampleTripState();
 	const store = new TripStore(initial);
 	store.updatePosition(initial.position); // 接近と浸水域を初期位置から決める
 	// 開発時だけ、コンソールから位置や時計を流して再描画を確かめられるようにする
-	if (import.meta.env.DEV) Object.assign(globalThis, { __trip: store });
+	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
+	if (import.meta.env.DEV) Object.assign(globalThis, { __trip: store, __checkTextInsets: checkTextInsets });
 
 	const trip = $derived(store.state);
 	const focus = $derived(focusIndex(trip.timetable, trip.position.kilopost, trip.actuals));

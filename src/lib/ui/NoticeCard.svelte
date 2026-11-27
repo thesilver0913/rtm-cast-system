@@ -42,8 +42,9 @@
 	}
 	.status {
 		display: inline-block;
-		padding: 2px 6px;
+		padding: 5px 6px;
 		border-radius: 4px;
+		text-box: trim-both cap alphabetic;
 		font-size: 12px;
 		color: var(--color-text-secondary);
 	}

@@ -57,21 +57,23 @@
 		margin-right: 90px;
 	}
 	.train-no {
+		text-box: trim-both cap alphabetic;
 		font-size: 24px;
 		font-weight: 600;
 	}
 	.model {
-		padding: 4px 30px;
+		padding: 9px 30px;
+		text-box: trim-both cap alphabetic;
 		border-radius: 8px;
 		background: var(--color-surface-2);
 		font-size: 22px;
 		font-weight: 600;
 	}
 	.cars {
-		display: grid;
-		place-items: center;
 		width: 82px;
-		height: 98px;
+		padding: 16px 0 14px;
+		text-align: center;
+		text-box: trim-both cap alphabetic;
 		border-radius: 10px;
 		background: var(--color-surface-2);
 		font-size: 92px;

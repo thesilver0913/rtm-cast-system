@@ -44,6 +44,11 @@
 		stroke: var(--color-blue);
 		stroke-width: 1.8;
 	}
+	.destination,
+	.hazard,
+	.kilopost {
+		text-box: trim-both cap alphabetic;
+	}
 	.destination {
 		margin-left: 6px;
 		font-size: 22px;
@@ -55,7 +60,7 @@
 	}
 	.hazard {
 		margin-left: auto;
-		padding: 3px 10px;
+		padding: 6px 10px;
 		border-radius: 6px;
 		background: var(--color-surface-2);
 		font-size: 13px;

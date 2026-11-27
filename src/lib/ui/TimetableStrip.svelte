@@ -82,12 +82,12 @@
 	.times {
 		display: flex;
 		justify-content: flex-end;
-		gap: 16px;
+		gap: 10px;
 		font-size: 19px;
 		font-weight: 600;
 	}
 	.t {
-		min-width: 3.6em;
+		min-width: 3.2em;
 		text-align: right;
 	}
 	.pass .times {

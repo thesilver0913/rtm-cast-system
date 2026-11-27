@@ -41,9 +41,9 @@
 		background: var(--color-bg);
 	}
 	.clock {
-		display: flex;
-		align-items: baseline;
 		margin-right: auto;
+		white-space: nowrap;
+		text-box: trim-both cap alphabetic;
 		font-size: 62px;
 		font-weight: 700;
 		line-height: 1;
@@ -61,6 +61,7 @@
 	}
 	button {
 		height: 54px;
+		text-box: trim-both cap alphabetic;
 		border: none;
 		border-radius: 10px;
 		font: inherit;

@@ -63,7 +63,8 @@
 	}
 	.limit {
 		display: inline-block;
-		padding: 2px 16px;
+		padding: 10px 14px;
+		text-box: trim-both cap alphabetic;
 		background: var(--color-text);
 		color: var(--color-bg);
 		font-size: 30px;
