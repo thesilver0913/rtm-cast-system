@@ -47,6 +47,7 @@
 - `MasterSource` インターフェースを作り、サンプル JSON の実装から始める。
 - oud2 の読み取り（`src/lib/adapters/oud2/`）は実装済み・テスト済み。残りは、`MasterSource` から oud2 を使う配線、使うダイヤの選択、キロ程の供給、`validateTimetable` の警告のログ出力。
 - 完了の条件: 実マスタで画面が動く。検証の警告が画面の外（ログ）に出る。
+- 先に試した: 開発用のページ `/dev/master`（検索パラメータ `train`・`km`・`cars`・`dia`）で、減便ダイヤの列車を実マスタから描ける（`src/lib/adapters/oud2/trip.ts`）。`kiloposts.csv` でキロ程が空の点は時刻表から外す（始発・終着は残して補う。北湊中央は仮の値 -5300 m）。編成・速度制限・停止位置目標・信号・浸水域は空か仮の値。残りは `MasterSource` への置き換えと、そのマスタの入力形式。
 
 ## M5 WebCTC との接続
 

@@ -192,7 +192,7 @@ stateDiagram-v2
                           [停車/発車][戻る][通告タップ] ─┘（Command → 状態遷移）
 ```
 
-部品は `src/lib/ui/`、組み立ては `src/routes/+page.svelte`。
+部品は `src/lib/ui/`、組み立ては `src/lib/ui/TripScreen.svelte`（`TripStore` を受け取る）。データの入口はルートで決める（`/` はサンプル、`/dev/master` は実マスタの試し描画）。
 
 | 部品 | 束縛先 | 更新 |
 |---|---|---|

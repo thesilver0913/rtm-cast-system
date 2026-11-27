@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { buildStationMasters, listTrains, toTimetable } from "./convert.ts";
 import { parseEkiJikoku, parseOud2Line, parseOud2StopEntry, parseOud2Time, parseOud2Tree } from "./parse.ts";
+import { fillKiloposts, parseKilopostsCsv, tripFromOud2 } from "./trip.ts";
 
 const text = readFileSync(new URL("../../../../data/master/nanboku_202604_E3.oud2", import.meta.url), "utf8");
 const line = parseOud2Line(text);
@@ -149,4 +150,34 @@ test("駅マスタ", () => {
   const m = buildStationMasters(line);
   expect(m.length).toBe(32);
   expect([m[0].id, m[0].name, m[0].short]).toEqual(["北湊中央", "北湊中央", "北"]);
+});
+
+// --- 実マスタからの TripState ---------------------------------------------------
+
+test("kiloposts.csv を読み、空のキロ程は入れない", () => {
+  const k = parseKilopostsCsv("\uFEFF駅名,キロ程(m)\r\nA,\r\nB,-300\r\nC,0\r\n");
+  expect(k).toEqual({ B: -300, C: 0 });
+});
+
+test("キロ程のない駅は、前後の駅から駅順で直線に補い、端は隣の間隔で延ばす", () => {
+  const { kiloposts, estimated } = fillKiloposts(["A", "B", "C", "D", "E"], { B: 0, D: 1000, E: 1600 });
+  expect(kiloposts).toEqual({ A: -500, B: 0, C: 500, D: 1000, E: 1600 });
+  expect(estimated).toEqual(["A", "C"]);
+});
+
+test("実マスタから列車を選んで TripState を作る", () => {
+  const csv = readFileSync(new URL("../../../../data/master/kiloposts.csv", import.meta.url), "utf8");
+  const trip = tripFromOud2(text, csv, { trainNo: "7007" });
+  expect(trip.state.train.trainNo).toBe("7007");
+  expect(trip.state.train.destination).toBe("学園都市");
+  expect(trip.estimated).toContain("北湊中央"); // CSV でキロ程が空
+  // キロ程が空の点は外すが、始発の北湊中央は残す
+  const names = trip.state.timetable.stops.map((s) => s.station);
+  expect(names[0]).toBe("北湊中央");
+  for (const n of ["HS-30", "桜宮車庫", "桃川車庫", "千代田ZT"]) expect(names).not.toContain(n);
+  expect(trip.hidden).toContain("HS-30");
+  // 進行順にキロ程が増え（下り）、時刻表の警告がない
+  const ks = trip.state.timetable.stops.map((s) => s.kilopost);
+  expect(ks).toEqual([...ks].sort((a, b) => a - b));
+  expect(trip.issues).toEqual([]);
 });

@@ -8,7 +8,9 @@
 <header class="header">
 	<div class="identity">
 		<span class="train-no">{train.trainNo}</span>
-		<span class="model" aria-label="形式{train.formation.model}">{train.formation.model}</span>
+		{#if train.formation.model}
+			<span class="model" aria-label="形式{train.formation.model}">{train.formation.model}</span>
+		{/if}
 		<span class="cars" aria-label="編成{train.formation.carCount}両">{train.formation.carCount}</span>
 		<dl class="speeds">
 			{#each speeds as s (s.from + s.to)}

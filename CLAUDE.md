@@ -25,7 +25,7 @@ src/lib/core/    型定義と純関数。フレームワーク非依存。テス
 src/lib/adapters/oud2/  .oud2 の読み取りと変換
 src/lib/state/   TripStore（runes で TripState を持ち、dispatch を受ける）
 src/lib/ui/      色の CSS 変数（colors.css）とコントラストの検査
-src/routes/      画面（SvelteKit）
+src/routes/      画面（SvelteKit）。`/` はサンプル、`/dev/master` は実マスタの試し描画
 src/ui-binding.test.ts  UI バインディングの検査
 data/master/     実マスタ（.oud2、kiloposts.csv）
 data/sample/     開発用のダミーデータ（参考画面に合わせた値。キロ程は仮）
