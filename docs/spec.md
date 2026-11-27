@@ -130,9 +130,9 @@ stateDiagram-v2
 stateDiagram-v2
   direction LR
   state "時計の取得元" as clk {
-    [*] --> server
+    [*] --> device: 起動（最初の同期まで端末時計）
+    device --> server: 同期（sync）
     server --> device: 同期途絶（lost）
-    device --> server: 再同期（sync）
   }
 ```
 
@@ -156,7 +156,7 @@ stateDiagram-v2
 | 導出値 | 計算 |
 |---|---|
 | 駅間時分 | 次駅の着 − 前駅の発。前駅が通過駅なら通過時刻（`departure` に入れる）を使う |
-| フォーカス駅 | 現在キロ程より進行方向にある最初の停車駅（通過駅は飛ばす） |
+| フォーカス駅 | 現在キロ程より進行方向にある最初の停車駅（通過駅と発車済みの駅は飛ばす） |
 | 駅接近 | フォーカス駅までの距離 ≦ 500 m |
 | 表示する着線 | 選択中の通告がその駅の着線変更ならその値（ハイライト）、なければダイヤの値 |
 | 浸水域タグ | 現在キロ程が浸水区間内か。境界はヒステリシス |
@@ -168,7 +168,7 @@ stateDiagram-v2
 
 ## 6. バインディング
 
-表示は読み取り専用。操作はコマンドとして `reduceTrip` に渡す。
+表示は読み取り専用。状態は `TripStore`（`src/lib/state/trip.svelte.ts`）が持つ。画面の操作は `dispatch(Command)` で `reduceTrip` に渡す。アダプタは位置を `updatePosition`（コアの `applyPosition`。接近の判定、浸水域タグ、測位不可のときのキロ程の据え置き）で、時計を `updateClock` で渡す。
 
 ```
 [ダイヤ・マスタ] [通告] [位置・時計] ──▶ TripState（単一の状態）──▶ 各画面部品（購読）
@@ -195,7 +195,7 @@ stateDiagram-v2
 | `MasterSource` | 時刻表・駅・速度制限などのマスタを `Timetable` と `Master` で返す | oud2 は実装済み。キロ程などは別入力 |
 | `LiveSource` | 列車の位置・編成・在線を返す（WebCTC） | `docs/webctc-api.md` に沿って実装する（ポーリング中心） |
 | `NoticeSource` | 通告の受信と受領の送信 | 自前のバックエンド（WebCTC と同じマシン、Node + SQLite が第一候補）。指令側の画面は同じアプリの `/dispatch`（`docs/tasks.md` の M6、M6b） |
-| `ClockSource` | サーバー時刻の取得 | 自前または WebCTC。要確認 |
+| `ClockSource` | サーバー時刻の取得 | 自前（WebCTC は時刻を返さない） |
 
 PWA の条件: HTTPS が必須（WebCTC は SSL を扱わないので cloudflared などのプロキシを使う）。WebCTC とオリジンが異なると CORS の問題が出るので、リバースプロキシで同一オリジンにするのが安全。
 
@@ -203,7 +203,6 @@ PWA の条件: HTTPS が必須（WebCTC は SSL を扱わないので cloudflare
 
 | 項目 | 内容 |
 |---|---|
-| 列車番号の取得 | ダイヤ・キロ程・番号の運用は決定済み（`docs/oud2-format.md`）。WebCTC が編成のエンティティ名を返すかが未確認 |
 | 信号の現示 | 画面は「場」の記号（位置）だけを出す。現示は取得しない（決定） |
 | 通告の種類 | 着線変更と自由文は決定済み。徐行・運転停止などを足すか未決 |
 | 時刻の基準 | 実時間かゲーム内時間か。実時間で進めているが、ゲーム内時間を使う場合は変更が必要 |
