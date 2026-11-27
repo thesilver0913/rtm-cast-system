@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '@fontsource-variable/noto-sans-jp';
 	import '#lib/ui/colors.css';
 	import { pwaInfo } from 'virtual:pwa-info';
 	import type { LayoutProps } from './$types';
@@ -20,7 +21,7 @@
 		margin: 0;
 		background: var(--color-bg);
 		color: var(--color-text);
-		font-family: -apple-system, 'SF Pro Text', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', system-ui, sans-serif;
+		font-family: 'Noto Sans JP Variable', sans-serif;
 		font-variant-numeric: tabular-nums;
 		-webkit-font-smoothing: antialiased;
 	}

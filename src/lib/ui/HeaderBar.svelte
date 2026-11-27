@@ -9,7 +9,7 @@
 <header class="header">
 	<div class="identity">
 		<span class="train-no">{train.trainNo}</span>
-		<span class="model">{train.formation.model}</span>
+		<span class="model" aria-label="形式{train.formation.model}">{train.formation.model}</span>
 		<span class="cars" aria-label="編成{train.formation.carCount}両">{train.formation.carCount}</span>
 		<dl class="speeds">
 			{#each master.sectionSpeeds as s (s.fromStationId + s.toStationId)}

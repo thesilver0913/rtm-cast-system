@@ -54,6 +54,7 @@
 	}
 	.source {
 		margin-left: 10px;
+		white-space: nowrap;
 		font-size: 12px;
 		font-weight: 400;
 		color: var(--color-text-secondary);
