@@ -41,7 +41,8 @@ docs/            仕様・データ一覧・タスク・画像資料
 - テスト: `npm test`（Vitest。コア・アダプタ・UI バインディング・コントラストの検査を含みます）
 - 型チェック: `npm run check`
 - 開発サーバー: `npm run dev`（`.claude/launch.json` の `dev`）。WebCTC への接続には `.env.local` に `WEBCTC_URL` を記入します（`/api` を中継。例は `.env.example`。URL はリポジトリに載せません）
-- ビルド: `npm run build`（Service Worker と manifest も出力）
+- ビルド: `npm run build`（adapter-static で `build/` へ。Service Worker と manifest も出力）
+- デモ版: `npm run deploy:demo`（Cloudflare Workers。DevPanel を常時表示。手順は `docs/demo.md`）
 
 ## 遵守事項
 

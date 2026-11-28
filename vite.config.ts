@@ -1,6 +1,6 @@
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-static';
 import { withPwa } from '@vite-pwa/sveltekit';
 
 // WebCTC の URL は .env.local の WEBCTC_URL に記入（公開リポジトリには不掲載。例は .env.example）。

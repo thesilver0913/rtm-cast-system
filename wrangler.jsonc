@@ -1,0 +1,10 @@
+// デモ版（Cloudflare Workers）。npm run deploy:demo で build/ を配信。docs/demo.md
+{
+	"name": "rtm-cast-demo",
+	"main": "worker/demo.ts",
+	"compatibility_date": "2026-11-01",
+	"assets": {
+		"directory": "./build",
+		"run_worker_first": ["/api/*"]
+	}
+}

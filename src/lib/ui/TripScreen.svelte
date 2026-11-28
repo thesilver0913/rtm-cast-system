@@ -23,10 +23,10 @@
 		onlive
 	}: { store: TripStore; ontrain?: () => void; liveMessage?: string | null; onlive?: () => void } = $props();
 
-	// 開発時のみ、コンソールから位置や時計を送出して再描画を確認可能に
+	// 開発時とデモ版のみ、コンソールから位置や時計を送出して再描画を確認可能に
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
 	$effect(() => {
-		if (import.meta.env.DEV) Object.assign(globalThis, { __trip: store, __checkTextInsets: checkTextInsets });
+		if (import.meta.env.DEV || import.meta.env.MODE === 'demo') Object.assign(globalThis, { __trip: store, __checkTextInsets: checkTextInsets });
 	});
 
 	const trip = $derived(store.state);
@@ -80,7 +80,7 @@
 	onack={() => asking && store.dispatch({ type: 'ackNotice', id: asking.id })}
 	onclose={() => (askingId = null)}
 />
-{#if import.meta.env.DEV}<DevPanel {store} />{/if}
+{#if import.meta.env.DEV || import.meta.env.MODE === 'demo'}<DevPanel {store} />{/if}
 
 <style>
 	.screen {

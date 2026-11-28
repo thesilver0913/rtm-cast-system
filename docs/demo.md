@@ -1,0 +1,25 @@
+# デモ版（Cloudflare Workers）
+
+手元の端末（iPad など）での確認用のデモ版です。本番と同じ画面に、開発用の操作（DevPanel）を常時表示します。WebCTC に列車がいなくても、キロ程のスライダーなどで接近・停車・浸水域・通告を試せます（URL に `?live=off` を付けると WebCTC を不使用）。
+
+## 構成
+
+- 画面: `npm run build:demo`（`vite build --mode demo`）の静的ファイル（`build/`）。Workers の静的アセットで配信。
+- `/api/*`: Worker（`worker/demo.ts`）が WebCTC へ中継（同一オリジン化。GET のみ）。
+- WebCTC の URL: Worker の secret `WEBCTC_URL`。リポジトリには不掲載。
+- 設定: `wrangler.jsonc`（Worker 名 `rtm-cast-demo`）。
+
+## 初回の準備
+
+1. Cloudflare へのログイン: `npx wrangler login`（ブラウザで許可）。
+2. デプロイ: `npm run deploy:demo`。表示される `https://rtm-cast-demo.<サブドメイン>.workers.dev` がデモの URL。
+3. WebCTC の URL の登録: `npx wrangler secret put WEBCTC_URL`（入力を求められたら URL を貼り付け）。
+
+## 更新
+
+`npm run deploy:demo` のみ。マスタ（`static/master/`）の変更もこれで反映されます。
+
+## 注意
+
+- URL を知る人は誰でも閲覧可能。WebCTC の読み取り（列車・WayPoint）も Worker 経由で可能。
+- 画面の Service Worker が古い版をキャッシュする場合あり。更新が見えなければ再読み込み。

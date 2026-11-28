@@ -18,7 +18,7 @@
 - PWA の仕組みの導入（`@vite-pwa/sveltekit` など）。manifest は縦向き固定、`display: standalone`。
 - テストは Vitest へ移行。`src/lib/core/core.test.ts` は `node:test` で書かれているため、`vitest` の `describe/it/expect` に書き換え（内容は不変）。
 - 完了の条件: `npm run dev` で空の画面が開くこと。`npm test` で既存のテスト（コア 18 件、oud2 14 件）が成功すること。型チェックの成功。
-- 実際: SvelteKit 3 / Svelte 5 / Vite 8。テストは `vitest` の `test/expect` に書き換え（`describe` は不使用）。SvelteKit では manifest のリンクと Service Worker の登録が自動では入らないため、`+layout.svelte` で出力。オフライン起動のため全ページを prerender。adapter は仮の `adapter-auto`（配信先の決定後、M7 で差し替え）。アイコンは未作成（M7）。
+- 実際: SvelteKit 3 / Svelte 5 / Vite 8。テストは `vitest` の `test/expect` に書き換え（`describe` は不使用）。SvelteKit では manifest のリンクと Service Worker の登録が自動では入らないため、`+layout.svelte` で出力。オフライン起動のため全ページを prerender。adapter は仮の `adapter-auto`（後に `adapter-static` へ変更。デモ版は Cloudflare Workers、`docs/demo.md`）。アイコンは未作成（M7）。
 
 ## M1 コアの確認（済み）
 

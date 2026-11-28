@@ -13,6 +13,7 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 項目 | 決定 |
 |---|---|
 | 形態 | PWA。HTTPS で配信し、Service Worker でマスタと画面をキャッシュ |
+| 画面の幅 | iPad 縦の 820 px 幅で描画（viewport の `width=820`）。スマホなど幅の狭い端末では、端末の幅へ縮小して表示 |
 | フロントエンド | SvelteKit + TypeScript |
 | データ元 | WebCTC（REST / WebSocket）と、自前のマスタ・バックエンド |
 | 時刻表などのマスタ | ダイヤの JSON と自前の CSV（`static/master/`）を、起動時にサーバーの `/master/` から取得（`adapters/master-source.ts`）。ダイヤ改正はファイルの差し替えのみ。形式は `docs/data-sources.md` |
