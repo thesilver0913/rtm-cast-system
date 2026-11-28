@@ -37,7 +37,7 @@
 		font: inherit;
 		color: var(--color-text);
 		text-align: left;
-		/* ボタンは中身を上下の中央に置くので、上から積む */
+		/* ボタンは中身を上下中央に配置するため、上から積む */
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;

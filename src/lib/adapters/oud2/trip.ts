@@ -1,6 +1,6 @@
-// .oud2 と kiloposts.csv から TripState を作る。時刻表にはダイヤの JSON を使う（M4 の MasterSource）ので、
-// これは oud2 のダイヤを試すときのためだけに残している（テストあり）。
-// kiloposts.csv でキロ程が空の駅は「画面に出さない点」として時刻表から外す（始発・終着は残し、キロ程を補う）
+// .oud2 と kiloposts.csv から TripState を生成。時刻表にはダイヤの JSON を使用するため（M4 の MasterSource）、
+// これは oud2 のダイヤの試用のためだけに保持（テストあり）。
+// kiloposts.csv でキロ程が空の駅は「画面に出さない点」として時刻表から除外（始発・終着は残し、キロ程を補完）
 
 import type { Formation, Meters, Timetable, TripState } from "../../core/types.ts";
 import { fillKiloposts, hideEstimated, parseKilopostsCsv, tripStateOf } from "../master-source.ts";
@@ -19,7 +19,7 @@ export interface Oud2TripOptions {
   trainNo?: string;
   /** 現在のキロ程。なければ 4 番目の停車駅の 700 m 手前 */
   kilopost?: Meters;
-  /** 編成は WebCTC から取るので、実マスタにはない。仮の値（形式は空で、画面では出さない） */
+  /** 編成は WebCTC から取得するため、実マスタにはなし。仮の値（形式は空で、画面には非表示） */
   formation?: Formation;
 }
 
@@ -27,9 +27,9 @@ export interface Oud2Trip {
   state: TripState;
   summary: TrainSummary;
   trains: TrainSummary[];
-  /** キロ程を補った駅（kiloposts.csv で空） */
+  /** キロ程を補完した駅（kiloposts.csv で空） */
   estimated: string[];
-  /** キロ程が空なので時刻表から外した点 */
+  /** キロ程が空のため時刻表から除外した点 */
   hidden: string[];
   issues: string[];
 }
@@ -40,7 +40,7 @@ export function tripFromOud2(oud2Text: string, csvText: string, opts: Oud2TripOp
   const trains = listTrains(line, diaIndex);
   const pick =
     trains.find((t) => t.number === opts.trainNo) ?? trains.find((t) => !t.canceled && t.stopCount > 1);
-  if (!pick) throw new Error(`列車 ${opts.trainNo ?? ""} が見つからない`);
+  if (!pick) throw new Error(`列車 ${opts.trainNo ?? ""} なし`);
 
   const { kiloposts, estimated } = fillKiloposts(
     line.stations.map((s) => s.name),
@@ -48,7 +48,7 @@ export function tripFromOud2(oud2Text: string, csvText: string, opts: Oud2TripOp
   );
   const converted = toTimetable(line, diaIndex, pick.trainIndex, { kiloposts });
   const { summary, issues } = converted;
-  // kiloposts.csv でキロ程を空にした点（車庫・引上線・信号場など）は画面に出さない。始発・終着は残す
+  // kiloposts.csv でキロ程を空にした点（車庫・引上線・信号場など）は画面に非表示。始発・終着は保持
   const { timetable, hidden } = hideEstimated(converted.timetable, estimated);
 
   return {

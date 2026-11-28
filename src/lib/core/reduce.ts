@@ -1,18 +1,18 @@
 // コマンドによる状態遷移。純関数（不変更新）。
-// 画面は TripState を読むだけで、操作は Command として reduceTrip に渡す。
-// 状態遷移の図は docs/spec.md の「状態遷移」を参照。
+// 画面は TripState の読み取りのみ、操作は Command として reduceTrip へ。
+// 状態遷移の図は docs/spec.md の「状態遷移」。
 
 import { focusIndex, isApproaching, nextHazardState } from "./derive.ts";
 import type { Actual, ClockState, Command, Notice, NoticeStatus, Position, TripState } from "./types.ts";
 
-/** 状態が変わらないコマンドは、元の state をそのまま返す（参照が同じ） */
+/** 状態不変のコマンドは、元の state をそのまま返却（同一参照） */
 export function reduceTrip(state: TripState, cmd: Command): TripState {
   switch (cmd.type) {
     case "approach":
       return state.phase === "running" ? { ...state, phase: "approaching" } : state;
 
     case "arrive": {
-      // 「停車」は停車駅接近中のみ有効。フォーカス駅の着実績を記録する。
+      // 「停車」は停車駅接近中のみ有効。フォーカス駅の着実績を記録。
       if (state.phase !== "approaching") return state;
       const i = focusIndex(state.timetable, state.position.kilopost, state.actuals);
       if (i < 0) return state;
@@ -22,7 +22,7 @@ export function reduceTrip(state: TripState, cmd: Command): TripState {
     }
 
     case "depart": {
-      // 「発車」は停車中のみ有効。直近の（発未記録の）実績に発時刻を記録する。
+      // 「発車」は停車中のみ有効。直近の（発未記録の）実績に発時刻を記録。
       if (state.phase !== "stopped") return state;
       const idx = lastIndexWhere(state.actuals, (a) => a.departure === null);
       if (idx < 0) return state;
@@ -31,15 +31,15 @@ export function reduceTrip(state: TripState, cmd: Command): TripState {
     }
 
     case "undo": {
-      // 「戻る」は直前の実績記録を取り消す。
+      // 「戻る」は直前の実績記録の取り消し。
       if (state.phase === "stopped") {
-        // 着の記録を消して、停車駅接近に戻る。始発駅（着の記録がない）では何もしない
+        // 着の記録を消去し、停車駅接近へ復帰。始発駅（着の記録なし）では無効
         const idx = lastIndexWhere(state.actuals, (a) => a.departure === null);
         if (idx < 0 || state.actuals[idx].arrival === null) return state;
         return { ...state, phase: "approaching", actuals: state.actuals.filter((_, k) => k !== idx) };
       }
       if (state.phase === "running") {
-        // 発の記録を消して、停車中に戻る
+        // 発の記録を消去し、停車中へ復帰
         const idx = state.actuals.length - 1;
         if (idx < 0 || state.actuals[idx].departure === null) return state;
         const actuals = state.actuals.map((a, k) => (k === idx ? { ...a, departure: null } : a));
@@ -62,8 +62,8 @@ export function reduceTrip(state: TripState, cmd: Command): TripState {
 }
 
 /**
- * 位置の更新（アダプタから）。浸水域タグを更新し、走行中に停車駅へ近づいたら接近にする。
- * 測位不可のときはキロ程を据え置く（フォーカス駅は直前の値を保持する）。
+ * 位置の更新（アダプタから）。浸水域タグを更新し、走行中の停車駅への接近で接近状態へ。
+ * 測位不可時はキロ程を据え置き（フォーカス駅は直前の値を保持）。
  */
 export function applyPosition(state: TripState, position: Position): TripState {
   if (!position.valid) {
@@ -96,12 +96,12 @@ function lastIndexWhere<T>(arr: T[], pred: (x: T) => boolean): number {
 // ---------------------------------------------------------------------------
 
 export type ClockEvent =
-  /** サーバー時刻を受信した */
+  /** サーバー時刻の受信 */
   | { type: "sync"; serverNowMs: number; deviceNowMs: number }
-  /** 同期が途絶えたと判断した（途絶の判定は clockSourceAt を使う） */
+  /** 同期の途絶の判断（途絶の判定は clockSourceAt） */
   | { type: "lost" };
 
-/** 途絶中も、最後に同期したオフセットは保持する */
+/** 途絶中も、最後に同期したオフセットを保持 */
 export function reduceClock(clock: ClockState, ev: ClockEvent): ClockState {
   switch (ev.type) {
     case "sync":

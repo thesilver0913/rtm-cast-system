@@ -5,7 +5,7 @@
 
 	let { trip, focus }: { trip: TripState; focus: number } = $props();
 
-	/** フォーカス駅の先に並べる駅の数 */
+	/** フォーカス駅の先に配列する駅の数 */
 	const AHEAD = 2;
 
 	const stops = $derived(trip.timetable.stops);

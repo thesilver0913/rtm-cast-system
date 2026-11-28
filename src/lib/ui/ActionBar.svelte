@@ -16,11 +16,11 @@
 		dispatch: (cmd: Command) => void;
 	} = $props();
 
-	// 実績の時刻は押した瞬間の補正後の時刻
+	// 実績の時刻は押下時の補正後の時刻
 	const act = () =>
 		dispatch({ type: phase === 'stopped' ? 'depart' : 'arrive', atSec: secondsOfDayAt(correctedNowMs(clock, Date.now())) });
 
-	// 端末の時刻は画面の側で刻む（コアは時刻を引数で受け取る）
+	// 端末の時刻は画面側で計時（コアは時刻を引数で受理）
 	let now = $state(Date.now());
 	$effect(() => {
 		const id = setInterval(() => (now = Date.now()), 250);
@@ -34,7 +34,7 @@
 <div class="bar">
 	<time class="clock">
 		{shown.hm}<small>{shown.sec}</small>
-		{#if fromDevice}<span class="source" title="サーバーと同期していない">端末</span>{/if}
+		{#if fromDevice}<span class="source" title="サーバーと未同期">端末</span>{/if}
 	</time>
 	<button type="button" class="undo" disabled={!canUndo} onclick={() => dispatch({ type: 'undo' })}>戻る</button>
 	<button type="button" class="act" disabled={!canAct} onclick={act}>{phase === 'stopped' ? '発車' : '停車'}</button>

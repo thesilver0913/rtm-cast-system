@@ -1,9 +1,9 @@
-// マスタの入口（MasterSource）。起動時にサーバーの /master/ からファイルを取り、画面用の型にする。
-// ダイヤ改正はファイルの差し替えだけで済む（作り直しは要らない）。ファイルの形は docs/data-sources.md。
+// マスタの入口（MasterSource）。起動時にサーバーの /master/ からファイルを取得し、画面用の型へ変換。
+// ダイヤ改正はファイルの差し替えのみ（再ビルド不要）。ファイルの形式は docs/data-sources.md。
 //
 // - shin-renshu-24h.json  時刻表と行路（ダイヤの JSON）
 // - kiloposts.csv         駅名,キロ程(m),略称,WayPoint。キロ程が空の駅は「画面に出さない点」。
-//                         WayPoint は WebCTC の WayPoint の識別名（空なら駅名を表示名として探す）
+//                         WayPoint は WebCTC の WayPoint の識別名（空なら駅名を表示名として検索）
 // - speed-limits.csv      種別（区間/制限）,開始キロ程(m),終了キロ程(m),速度(km/h),臨時（1 なら臨時）
 // - stop-targets.csv      駅名,着線（空ならすべて）,両数,目標
 // - hazard-zones.csv      ID,開始キロ程(m),終了キロ程(m)
@@ -36,7 +36,7 @@ export const MASTER_FILES = {
 export type MasterTexts = Record<keyof typeof MASTER_FILES, string>;
 
 export interface TrainSummary {
-  /** ダイヤの JSON のキー（括弧つきもある） */
+  /** ダイヤの JSON のキー（括弧付きもあり） */
   key: string;
   /** 画面の列車番号（括弧より前） */
   trainNo: string;
@@ -55,7 +55,7 @@ export interface WorkSummary {
 export interface RouteMaster {
   master: Master;
   works: WorkSummary[];
-  /** 列車の時刻表。なければ null。issues は時刻表の検証の警告（画面には出さない） */
+  /** 列車の時刻表。なければ null。issues は時刻表の検証の警告（画面には非表示） */
   train(key: string): { timetable: Timetable; destination: string; type: string; cars: number | null; issues: string[] } | null;
 }
 
@@ -63,14 +63,14 @@ export interface MasterSource {
   load(): Promise<RouteMaster>;
 }
 
-/** サーバーの /master/ から取る。1 つでも取れなければ、どのファイルかを添えて失敗する */
+/** サーバーの /master/ から取得。1 つでも取得不可なら、ファイル名を添えて失敗 */
 export function httpMasterSource(base = "/master"): MasterSource {
   return {
     async load() {
       const entries = await Promise.all(
         Object.entries(MASTER_FILES).map(async ([k, file]) => {
           const res = await fetch(`${base}/${file}`);
-          if (!res.ok) throw new Error(`マスタ ${file} を取れない（${res.status}）`);
+          if (!res.ok) throw new Error(`マスタ ${file} の取得不可（${res.status}）`);
           return [k, await res.text()] as const;
         }),
       );
@@ -83,7 +83,7 @@ export function httpMasterSource(base = "/master"): MasterSource {
 // 組み立て（純関数。テストはファイルを直接読んで渡す）
 // ---------------------------------------------------------------------------
 
-/** CSV の見出しを除いた行。BOM・空行・前後の空白を取る。ponytail: 引用符つきの値は扱わない（今のマスタには要らない） */
+/** CSV の見出しを除いた行。BOM・空行・前後の空白を除去。ponytail: 引用符付きの値は非対応（現在のマスタには不要） */
 export function csvRows(text: string): string[][] {
   return text
     .replace(/^﻿/, "")
@@ -95,7 +95,7 @@ export function csvRows(text: string): string[][] {
 
 const num = (s: string | undefined) => (s === undefined || s === "" ? NaN : Number(s));
 
-/** kiloposts.csv（駅名,キロ程(m),略称）を読む。キロ程が空の行は入れない */
+/** kiloposts.csv（駅名,キロ程(m),略称）の読み取り。キロ程が空の行は除外 */
 export function parseKilopostsCsv(text: string): Record<string, Meters> {
   const out: Record<string, Meters> = {};
   for (const [name, km] of csvRows(text)) if (name && Number.isFinite(num(km))) out[name] = num(km);
@@ -103,8 +103,8 @@ export function parseKilopostsCsv(text: string): Record<string, Meters> {
 }
 
 /**
- * キロ程のない駅（車庫・引上線など）を、前後の駅のキロ程から駅順で直線に補う。
- * 端の駅は、隣の 2 駅の間隔で延ばす。補った駅の名前を返す。
+ * キロ程のない駅（車庫・引上線など）を、前後の駅のキロ程から駅順で直線補完。
+ * 端の駅は、隣の 2 駅の間隔で延長。補完した駅の名前を返却。
  */
 export function fillKiloposts(names: string[], known: Record<string, Meters>): {
   kiloposts: Record<string, Meters>;
@@ -126,7 +126,7 @@ export function fillKiloposts(names: string[], known: Record<string, Meters>): {
   return { kiloposts, estimated };
 }
 
-/** キロ程が空の点（始発・終着を除く）を時刻表から外す */
+/** キロ程が空の点（始発・終着を除く）を時刻表から除外 */
 export function hideEstimated(timetable: Timetable, estimated: string[]): { timetable: Timetable; hidden: string[] } {
   const all = timetable.stops;
   const hidden = all.filter((s, i) => estimated.includes(s.station) && i > 0 && i < all.length - 1).map((s) => s.station);
@@ -143,7 +143,7 @@ export function buildRouteMaster(t: MasterTexts): RouteMaster {
   const rows = Object.fromEntries(csvRows(t.kiloposts).map(([n, , short, wp]) => [n, { short, wp }]));
   const { kiloposts, estimated } = fillKiloposts(names, parseKilopostsCsv(t.kiloposts));
 
-  // WayPoint はキロ程の基準点に使うので、キロ程が分かっている駅だけに付ける（補った駅には付けない）
+  // WayPoint はキロ程の基準点に使うため、キロ程が既知の駅にのみ付与（補完した駅には付与しない）
   const stations: StationMaster[] = names.map((n) => ({
     id: n,
     name: n,
@@ -207,8 +207,8 @@ export function buildRouteMaster(t: MasterTexts): RouteMaster {
 }
 
 /**
- * 時刻表とマスタから TripState を組む。始発駅に停車中から始める（着の実績は空、「発車」で走行へ）。
- * 位置を指定したとき（試し描画）は走行中から。位置は WebCTC につなぐまで（M5）仮
+ * 時刻表とマスタから TripState を構成。始発駅に停車中から開始（着の実績は空、「発車」で走行へ）。
+ * 位置の指定時（試し描画）は走行中から開始。位置は WebCTC から更新（M5）
  */
 export function tripStateOf(a: {
   trainNo: string;

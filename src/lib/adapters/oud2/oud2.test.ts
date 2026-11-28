@@ -1,4 +1,4 @@
-// .oud2 パーサーと変換のテスト。実データ（data/master/nanboku_202604_E3.oud2）に対して確認する。
+// .oud2 パーサーと変換のテスト。実データ（data/master/nanboku_202604_E3.oud2）に対して確認。
 //   npm test
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
@@ -13,7 +13,7 @@ const KITEN = 4 * 3600;
 
 // --- 時刻 ---------------------------------------------------------------------
 
-test("時刻の桁数の違いを揃える（先頭の 0 が落ちた 3 桁・5 桁を含む）", () => {
+test("時刻の桁数の違いの補正（先頭の 0 が落ちた 3 桁・5 桁を含む）", () => {
   expect(parseOud2Time("1930", KITEN)).toBe(19 * 3600 + 30 * 60);
   expect(parseOud2Time("195910", KITEN)).toBe(19 * 3600 + 59 * 60 + 10);
   expect(parseOud2Time("530", KITEN)).toBe(5 * 3600 + 30 * 60); // 5:30
@@ -22,7 +22,7 @@ test("時刻の桁数の違いを揃える（先頭の 0 が落ちた 3 桁・5 
   expect(parseOud2Time("1275", KITEN)).toBe(null); // 75 分
 });
 
-test("起点時刻（4:00）より前の時刻は翌日として 24 時間を足す", () => {
+test("起点時刻（4:00）より前の時刻は翌日として 24 時間を加算", () => {
   expect(parseOud2Time("0010", KITEN)).toBe(24 * 3600 + 10 * 60); // 24:10
   expect(parseOud2Time("005", KITEN)).toBe(24 * 3600 + 5 * 60); // 0:05 → 24:05
   expect(parseOud2Time("0400", KITEN)).toBe(4 * 3600);
@@ -38,11 +38,11 @@ test("1 駅分の書式", () => {
     trackIndex: 2,
   });
   expect(parseOud2StopEntry("2$1", KITEN)).toEqual({ mode: "pass", arrival: null, departure: null, trackIndex: 1 });
-  expect(parseOud2StopEntry("1;202830/$2", KITEN)?.departure).toEqual(null); // 終点は着だけ
+  expect(parseOud2StopEntry("1;202830/$2", KITEN)?.departure).toEqual(null); // 終点は着のみ
   expect(parseOud2StopEntry("", KITEN)).toBe(null);
 });
 
-test("時刻が 1 つだけの停車駅は、起点なら発、終点なら着になる", () => {
+test("時刻が 1 つのみの停車駅は、起点なら発、終点なら着", () => {
   const e = parseEkiJikoku("1;1930$0,1;1931/1932$0,1;1940$0", "down", 3, KITEN);
   expect(e[0].arrival).toBe(null);
   expect(e[0].departure).toBe(19 * 3600 + 30 * 60);
@@ -50,7 +50,7 @@ test("時刻が 1 つだけの停車駅は、起点なら発、終点なら着�
   expect(e[2].departure).toBe(null);
 });
 
-test("上りの時刻は路線の末尾の駅から数えた順なので、駅順に直す", () => {
+test("上りの時刻は路線の末尾の駅から数えた順のため、駅順に変換", () => {
   const e = parseEkiJikoku("1;1930$0,1;1931$0", "up", 4, KITEN);
   expect(e[3].mode).toBe("stop"); // 先頭の要素 → 最後の駅
   expect(e[2].mode).toBe("stop");
@@ -98,7 +98,7 @@ test("列車 7001 の一覧と時刻表", () => {
   expect([last.station, last.arrival, last.departure]).toEqual(["学園都市", 73710, null]);
 });
 
-test("通過駅は着を持たず、通過時刻が発に入る", () => {
+test("通過駅は着なし、通過時刻は発に格納", () => {
   const { timetable } = toTimetable(line, 0, 0);
   const pass = timetable.stops.find((s) => s.station === "磯上公園")!;
   expect(pass.kind).toBe("pass");
@@ -106,16 +106,16 @@ test("通過駅は着を持たず、通過時刻が発に入る", () => {
   expect(pass.departure).toBe(72125); // 20:02:05
 });
 
-test("上り列車は進行順（駅順の逆）に並び、キロ程が減る方向になる", () => {
+test("上り列車は進行順（駅順の逆）、キロ程が減る方向", () => {
   const i = line.diagrams[1].trains.findIndex((t) => t.direction === "up" && t.entries.some((e) => e.mode === "stop"));
   const { timetable, summary } = toTimetable(line, 1, i);
   expect(summary.direction).toBe("up");
   expect(timetable.kilopostDirection).toBe(-1);
   const kps = timetable.stops.map((s) => s.kilopost);
-  expect(kps).toEqual([...kps].sort((a, b) => b - a)); // 単調に減る
+  expect(kps).toEqual([...kps].sort((a, b) => b - a)); // 単調減少
 });
 
-test("日をまたぐ列車は 24 時超の秒になり、時刻が逆転しない", () => {
+test("日をまたぐ列車は 24 時超の秒で、時刻の逆転なし", () => {
   const dia = 1;
   const idx = line.diagrams[dia].trains.findIndex((t) => t.entries.some((e) => (e.arrival ?? 0) > 86400));
   expect(idx >= 0).toBeTruthy();
@@ -124,7 +124,7 @@ test("日をまたぐ列車は 24 時超の秒になり、時刻が逆転しな�
   expect(issues.filter((x) => x.code === "time-reversal").length).toBe(0);
 });
 
-test("全ダイヤの全列車を変換しても、時刻の逆転や着発の矛盾は出ない", () => {
+test("全ダイヤの全列車の変換で、時刻の逆転や着発の矛盾なし", () => {
   const codes = new Set<string>();
   let converted = 0;
   line.diagrams.forEach((d, di) =>
@@ -135,11 +135,11 @@ test("全ダイヤの全列車を変換しても、時刻の逆転や着発の�
     }),
   );
   expect(converted).toBe(421);
-  // 実データには「停車なのに時刻がない」駅がある（列車 9991 の桜宮車庫）。これだけは許す
+  // 実データには「停車なのに時刻がない」駅あり（列車 9991 の桜宮車庫）。これのみ許容
   expect([...codes].filter((c) => c !== "stop-missing-arrival")).toEqual([]);
 });
 
-test("キロ程を渡すと仮の印が消える", () => {
+test("キロ程の指定による仮の印の消去", () => {
   const stops = toTimetable(line, 0, 0).timetable.stops.map((s) => s.station);
   const kiloposts = Object.fromEntries(stops.map((n, i) => [n, 1000 + i * 1500]));
   const r = toTimetable(line, 0, 0, { kiloposts });
@@ -155,29 +155,29 @@ test("駅マスタ", () => {
 
 // --- 実マスタからの TripState ---------------------------------------------------
 
-test("kiloposts.csv を読み、空のキロ程は入れない", () => {
+test("kiloposts.csv の読み取り、空のキロ程は除外", () => {
   const k = parseKilopostsCsv("\uFEFF駅名,キロ程(m)\r\nA,\r\nB,-300\r\nC,0\r\n");
   expect(k).toEqual({ B: -300, C: 0 });
 });
 
-test("キロ程のない駅は、前後の駅から駅順で直線に補い、端は隣の間隔で延ばす", () => {
+test("キロ程のない駅は、前後の駅から駅順で直線補完、端は隣の間隔で延長", () => {
   const { kiloposts, estimated } = fillKiloposts(["A", "B", "C", "D", "E"], { B: 0, D: 1000, E: 1600 });
   expect(kiloposts).toEqual({ A: -500, B: 0, C: 500, D: 1000, E: 1600 });
   expect(estimated).toEqual(["A", "C"]);
 });
 
-test("実マスタから列車を選んで TripState を作る", () => {
+test("実マスタから列車を選んで TripState を生成", () => {
   const csv = readFileSync(new URL("../../../../static/master/kiloposts.csv", import.meta.url), "utf8");
   const trip = tripFromOud2(text, csv, { trainNo: "7007" });
   expect(trip.state.train.trainNo).toBe("7007");
   expect(trip.state.train.destination).toBe("学園都市");
   expect(trip.estimated).toContain("北湊中央"); // CSV でキロ程が空
-  // キロ程が空の点は外すが、始発の北湊中央は残す
+  // キロ程が空の点は除外、始発の北湊中央は保持
   const names = trip.state.timetable.stops.map((s) => s.station);
   expect(names[0]).toBe("北湊中央");
   for (const n of ["HS-30", "桜宮車庫", "桃川車庫", "千代田ZT"]) expect(names).not.toContain(n);
   expect(trip.hidden).toContain("HS-30");
-  // 進行順にキロ程が増え（下り）、時刻表の警告がない
+  // 進行順にキロ程が増加（下り）、時刻表の警告なし
   const ks = trip.state.timetable.stops.map((s) => s.kilopost);
   expect(ks).toEqual([...ks].sort((a, b) => a - b));
   expect(trip.issues).toEqual([]);

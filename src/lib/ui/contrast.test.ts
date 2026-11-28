@@ -10,7 +10,7 @@ const MAIN = 7;
 const TEXT = 4.5;
 const LARGE = 3;
 
-/** 文字（または図形）の色・背景の色・基準。色や組み合わせを足したらここにも足す */
+/** 文字（または図形）の色・背景の色・基準。色や組み合わせの追加時はここにも追加 */
 const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-text', 'color-bg', MAIN],
 	['color-text', 'color-surface-1', MAIN],
@@ -21,8 +21,8 @@ const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-text-secondary', 'color-surface-2', TEXT],
 	// 図形と枠（通過駅の枠、略図の線、平常の浸水域タグ、選択・フォーカスの枠、ヘッダーのアイコン）。
 	// 情報を持たない区切り線と面の境（時刻表の軸線、道の面と切れ目）は対象外（spec.md の「デザイン言語」）
-	// 枠は外側の面に対して測る。通告カードの選択の枠は、外側のストリップ（surface-1）と 3.54:1。
-	// 内側のカードの地（surface-2）とは 2.90:1 だが、外側で満たすのでよい（ユーザー確認済み）
+	// 枠は外側の面に対して計測。通告カードの選択の枠は、外側のストリップ（surface-1）と 3.54:1。
+	// 内側のカードの地（surface-2）とは 2.90:1 だが、外側で充足するため可（ユーザー確認済み）
 	['color-gray', 'color-bg', LARGE],
 	['color-gray', 'color-surface-1', LARGE],
 	['color-blue', 'color-bg', LARGE],
@@ -44,18 +44,18 @@ test('コントラスト比の計算（白と黒は 21、同じ色は 1）', () 
 	expect(contrastRatio('#767676', '#ffffff')).toBeGreaterThanOrEqual(4.5); // WCAG の境界の例
 });
 
-test.each(PAIRS)('%s と %s の組み合わせが基準 %d:1 を満たす', (fg, bg, min) => {
-	expect(vars[fg], `colors.css に --${fg} がない`).toBeDefined();
-	expect(vars[bg], `colors.css に --${bg} がない`).toBeDefined();
+test.each(PAIRS)('%s と %s の組み合わせの基準 %d:1 の充足', (fg, bg, min) => {
+	expect(vars[fg], `colors.css に --${fg} なし`).toBeDefined();
+	expect(vars[bg], `colors.css に --${bg} なし`).toBeDefined();
 	expect(contrastRatio(vars[fg], vars[bg])).toBeGreaterThanOrEqual(min);
 });
 
-test('colors.css の色はすべて PAIRS のどこかで検査されている', () => {
+test('colors.css の全色の PAIRS での検査', () => {
 	const used = new Set(PAIRS.flatMap(([fg, bg]) => [fg, bg]));
 	expect(Object.keys(vars).filter((v) => !used.has(v))).toEqual([]);
 });
 
-test('.svelte に色を直書きしていない（色は colors.css の変数から使う）', () => {
+test('.svelte への色の直書きなし（色は colors.css の変数から使用）', () => {
 	const src = fileURLToPath(new URL('../../', import.meta.url));
 	const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.svelte'));
 	const offenders = files.filter((f) =>

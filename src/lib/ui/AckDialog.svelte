@@ -1,4 +1,4 @@
-<!-- 通告の受領の確認ダイアログ。「受領」を押したときだけ受領する（docs/spec.md 1 章） -->
+<!-- 通告の受領の確認ダイアログ。「受領」の押下時のみ受領（docs/spec.md 1 章） -->
 <script lang="ts">
 	import type { Notice } from '../core/types.ts';
 

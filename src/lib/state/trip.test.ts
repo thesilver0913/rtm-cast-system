@@ -1,4 +1,4 @@
-// TripStore のテスト。コアの遷移が runes の状態に反映され、無効な操作では参照が変わらないことを見る。
+// TripStore のテスト。コアの遷移の runes の状態への反映と、無効な操作での参照の不変を確認。
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { TripState } from '../core/types.ts';
@@ -21,7 +21,7 @@ function initial(): TripState {
 	};
 }
 
-test('dispatch でコアの遷移が状態に反映される', () => {
+test('dispatch によるコアの遷移の状態への反映', () => {
 	const store = new TripStore(initial());
 	store.dispatch({ type: 'selectNotice', id: 'n-2001' });
 	expect(store.state.selectedNoticeId).toBe('n-2001');
@@ -29,7 +29,7 @@ test('dispatch でコアの遷移が状態に反映される', () => {
 	expect(store.state.notices[0].status).toBe('acking');
 });
 
-test('無効な操作では状態の参照が変わらない（再描画が起きない）', () => {
+test('無効な操作での状態の参照の不変（再描画なし）', () => {
 	const store = new TripStore(initial());
 	const before = store.state;
 	store.dispatch({ type: 'arrive', atSec: 49295 }); // 接近前の停車
@@ -37,7 +37,7 @@ test('無効な操作では状態の参照が変わらない（再描画が起�
 	expect(store.state).toBe(before);
 });
 
-test('位置の更新で接近になり、停車・発車ができる', () => {
+test('位置の更新による接近と、停車・発車の実行', () => {
 	const store = new TripStore(initial());
 	store.updatePosition({ kilopost: 13600, accuracy: 5, updatedAtMs: 1, valid: true });
 	expect(store.state.phase).toBe('approaching');
@@ -46,18 +46,18 @@ test('位置の更新で接近になり、停車・発車ができる', () => {
 	expect(store.state.actuals).toEqual([{ stationId: 'yokkaichi', arrival: 49295, departure: 49352 }]);
 });
 
-test('時計は最初の同期で server になる', () => {
+test('最初の同期による時計の server への切り替え', () => {
 	const store = new TripStore(initial());
 	expect(store.state.clock.source).toBe('device');
 	store.updateClock({ type: 'sync', serverNowMs: 2_000, deviceNowMs: 1_000 });
 	expect(store.state.clock).toEqual({ source: 'server', offsetMs: 1_000, lastSyncedAtMs: 1_000 });
 });
 
-test('can は操作がいま有効かを返し、状態は変えない', () => {
+test('can による操作の有効性の返却と、状態の不変', () => {
 	const store = new TripStore(initial());
 	const before = store.state;
 	expect(store.can({ type: 'arrive', atSec: 49295 })).toBe(false); // 接近前
-	expect(store.can({ type: 'undo' })).toBe(false); // 取り消す実績がない
+	expect(store.can({ type: 'undo' })).toBe(false); // 取り消す実績なし
 	expect(store.can({ type: 'selectNotice', id: 'n-2001' })).toBe(true);
 	expect(store.state).toBe(before);
 	store.updatePosition({ kilopost: 13600, accuracy: 5, updatedAtMs: 1, valid: true });

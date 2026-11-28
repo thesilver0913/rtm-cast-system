@@ -5,11 +5,11 @@
 	let { timetable, focus }: { timetable: Timetable; focus: number } = $props();
 
 	const stops = $derived(timetable.stops);
-	// 進行方向が上なので、終着を先頭にして描く
+	// 進行方向が上のため、終着を先頭に描画
 	const order = $derived(stops.map((_, i) => i).reverse());
 	const time = (s: SecondsOfDay | null) => (s === null ? null : formatStripTime(s));
 
-	// 進行方向が上。フォーカス駅の一つ手前の駅（すぐ下の行）まで見えるようにする
+	// 進行方向が上。フォーカス駅の一つ手前の駅（直下の行）まで表示
 	let rows: HTMLElement[] = $state([]);
 	$effect(() => {
 		rows[Math.max(focus - 1, 0)]?.scrollIntoView({ block: 'end' });
@@ -54,7 +54,7 @@
 		list-style: none;
 		overflow-y: auto;
 		scrollbar-width: none;
-		/* 縦の軸線。情報を持たない区切り線なので参考画面どおり暗い（3:1 の対象外） */
+		/* 縦の軸線。情報を持たない区切り線のため参考画面どおりの暗さ（3:1 の対象外） */
 		background: linear-gradient(var(--color-surface-2), var(--color-surface-2)) no-repeat 66px 0 / 2px 100%;
 		background-attachment: local;
 	}

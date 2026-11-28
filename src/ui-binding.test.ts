@@ -1,6 +1,6 @@
-// UI バインディングの検査。画面部品は TripState を読むだけで、書き換えは dispatch(Command) だけ。
-// 規則は CLAUDE.md の「制作の必須事項」。ここで見るのは機械的に分かる違反だけで、
-// spec.md 6 章の「バインディング」の表と実装が合っているかは目で確かめる。
+// UI バインディングの検査。画面部品は TripState の読み取りのみ、書き換えは dispatch(Command) のみ。
+// 規則は CLAUDE.md の「制作の必須事項」。ここでの検査は機械的に判別できる違反のみで、
+// spec.md 6 章の「バインディング」の表と実装の一致は目視で確認。
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,12 +13,12 @@ const svelteFiles = readdirSync(src, { recursive: true, encoding: 'utf8' })
 
 /** [規則, 違反の形] */
 const RULES: [string, RegExp][] = [
-	['状態遷移は dispatch を通す（core/reduce を直接使わない）', /from\s+['"][^'"]*core\/reduce(\.ts)?['"]/],
-	['状態へ直接代入しない', /\b(state|trip|tripState)(\.\w+|\[[^\]]+\])+\s*(=(?!=)|\+=|-=|\+\+|--)/],
-	['データはアダプタから受け取る（画面で fetch / WebSocket / EventSource を使わない）', /\bfetch\s*\(|\bnew\s+(WebSocket|EventSource)\b/]
+	['状態遷移は dispatch を経由（core/reduce の直接使用は禁止）', /from\s+['"][^'"]*core\/reduce(\.ts)?['"]/],
+	['状態への直接代入の禁止', /\b(state|trip|tripState)(\.\w+|\[[^\]]+\])+\s*(=(?!=)|\+=|-=|\+\+|--)/],
+	['データはアダプタから受理（画面での fetch / WebSocket / EventSource の使用は禁止）', /\bfetch\s*\(|\bnew\s+(WebSocket|EventSource)\b/]
 ];
 
-test('.svelte が見つかる（検査の対象がある）', () => {
+test('.svelte の存在（検査対象あり）', () => {
 	expect(svelteFiles.length).toBeGreaterThan(0);
 });
 
@@ -26,7 +26,7 @@ test.each(RULES)('%s', (_rule, pattern) => {
 	expect(svelteFiles.filter(({ code }) => pattern.test(code)).map(({ file }) => file)).toEqual([]);
 });
 
-test('コアは純関数（Svelte・DOM・現在時刻を参照しない）', () => {
+test('コアは純関数（Svelte・DOM・現在時刻の参照なし）', () => {
 	const core = join(src, 'lib/core');
 	const offenders = readdirSync(core)
 		.filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
@@ -38,7 +38,7 @@ test('コアは純関数（Svelte・DOM・現在時刻を参照しない）', ()
 	expect(offenders).toEqual([]);
 });
 
-test('検査の形が違反を見つけられる', () => {
+test('検査の形による違反の検出', () => {
 	const samples = [
 		"import { reduceTrip } from '#lib/core/reduce';",
 		'trip.phase = "stopped";',

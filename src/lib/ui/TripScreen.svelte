@@ -1,4 +1,4 @@
-<!-- 運転支援の画面全体。TripStore を受け取り、部品を並べる。データの入口（サンプル・実マスタ）はルート側で決める -->
+<!-- 運転支援の画面全体。TripStore を受理し、部品を配置。データの入口（サンプル・実マスタ）はルート側で決定 -->
 <script lang="ts">
 	import { focusIndex, sectionSpeedRows } from '../core/derive.ts';
 	import type { Notice } from '../core/types.ts';
@@ -14,8 +14,8 @@
 	import TimetableStrip from './TimetableStrip.svelte';
 	import { checkTextInsets } from './text-inset.ts';
 
-	// ontrain: ヘッダーの列車番号のタップ（行路・列車の選び直し）
-	// liveMessage: WebCTC との突き合わせの問題（見つからない・食い違いなど）。押すと onlive
+	// ontrain: ヘッダーの列車番号のタップ（行路・列車の再選択）
+	// liveMessage: WebCTC との照合の問題（列車なし・食い違いなど）。押下で onlive
 	let {
 		store,
 		ontrain,
@@ -23,7 +23,7 @@
 		onlive
 	}: { store: TripStore; ontrain?: () => void; liveMessage?: string | null; onlive?: () => void } = $props();
 
-	// 開発時だけ、コンソールから位置や時計を流して再描画を確かめられるようにする
+	// 開発時のみ、コンソールから位置や時計を送出して再描画を確認可能に
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
 	$effect(() => {
 		if (import.meta.env.DEV) Object.assign(globalThis, { __trip: store, __checkTextInsets: checkTextInsets });
@@ -35,11 +35,11 @@
 		sectionSpeedRows(trip.timetable, trip.master.speedLimits, trip.master.stations, trip.position.kilopost)
 	);
 
-	// 確認ダイアログを出している通告（画面だけの一時的な状態）。閉じても選択は残す（spec.md 8 章の既定）
+	// 確認ダイアログを表示中の通告（画面だけの一時状態）。閉じても選択は維持（spec.md 1 章）
 	let askingId = $state<string | null>(null);
 	const asking = $derived(trip.notices.find((n) => n.id === askingId && n.status === 'unacked') ?? null);
 
-	// タップで選択し、未受領なら確認ダイアログも出す。選択中のカードをもう一度タップすると選択を外す
+	// タップで選択し、未受領なら確認ダイアログも表示。選択中のカードの再タップで選択解除
 	function tapNotice(notice: Notice) {
 		if (trip.selectedNoticeId === notice.id) {
 			store.dispatch({ type: 'selectNotice', id: null });

@@ -17,7 +17,7 @@ export function contrastRatio(a: string, b: string): number {
 	return (hi + 0.05) / (lo + 0.05);
 }
 
-/** CSS から `--名前: #色;` を取り出す */
+/** CSS から `--名前: #色;` を抽出 */
 export function parseColorVars(css: string): Record<string, string> {
 	const vars: Record<string, string> = {};
 	for (const m of css.matchAll(/--([\w-]+)\s*:\s*(#[0-9a-fA-F]{3,6})\b/g)) vars[m[1]] = m[2];

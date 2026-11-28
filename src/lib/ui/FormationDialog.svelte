@@ -1,4 +1,4 @@
-<!-- 同じ列車番号の編成が WebCTC に複数あるとき、自車を選ぶダイアログ（spec 3.1） -->
+<!-- 同じ列車番号の編成が WebCTC に複数の場合の、自車の選択ダイアログ（spec 3.1） -->
 <script lang="ts">
 	import type { FormationSummary } from '../adapters/webctc.ts';
 
@@ -9,7 +9,7 @@
 		onclose
 	}: {
 		trainNo: string;
-		/** 空なら閉じる */
+		/** 空なら閉鎖 */
 		candidates: FormationSummary[];
 		onchoose: (formationId: string) => void;
 		onclose: () => void;
@@ -24,7 +24,7 @@
 
 <dialog bind:this={dialog} onclose={onclose} aria-labelledby="formation-title">
 	<h2 id="formation-title">{trainNo} の列車が {candidates.length} 本あります</h2>
-	<p class="body">自車を選んでください</p>
+	<p class="body">自車を選択してください</p>
 	<ul>
 		{#each candidates as c (c.formationId)}
 			<li>

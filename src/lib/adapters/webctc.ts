@@ -1,13 +1,13 @@
 // WebCTC の LiveSource（docs/webctc-api.md）。列車は /api/trains のポーリング、駅の位置は /api/waypoints。
-// 画面と同じオリジンの /api を使う（開発は Vite の中継、本番は Node の中継。docs/spec.md 7 章）。
+// 画面と同一オリジンの /api を使用（開発は Vite の中継、本番は Node の中継。docs/spec.md 7 章）。
 //
-// 自車の特定（spec 3.1）: TrainData.name が列車番号と一致する編成。同じ番号が複数あれば運転士に選ばせる。
-// いちど特定した編成は編成 ID で追い、名前が行路の次の列車番号に変わったら次の列車へ切り替える。
+// 自車の特定（spec 3.1）: TrainData.name が列車番号と一致する編成。同じ番号が複数あれば運転士が選択。
+// 一度特定した編成は編成 ID で追跡し、名前が行路の次の列車番号に変われば次の列車へ切り替え。
 
 import type { KilopostAnchor } from "../core/derive.ts";
 import type { StationMaster } from "../core/types.ts";
 
-/** WebCTC の型のうち使う部分 */
+/** WebCTC の型のうち使用する部分 */
 export interface WebctcTrain {
   formation: string | number;
   id: string | number;
@@ -23,20 +23,20 @@ export interface WebctcWaypoint {
   pos: { x: number; y: number; z: number };
 }
 
-/** 編成ごとのまとめ */
+/** 編成ごとの集約 */
 export interface FormationSummary {
   formationId: string;
   /** 列車番号（RTM の編成の名前欄） */
   name: string;
   carCount: number;
-  /** 搭乗者（Minecraft ID）。いなければ空 */
+  /** 搭乗者（Minecraft ID）。不在なら空 */
   driver: string;
   pos: { x: number; z: number };
 }
 
 /**
- * 駅マスタと WayPoint から、キロ程の基準点を作る。駅の waypointId（kiloposts.csv の WayPoint 列、なければ駅名）が
- * WayPoint の識別名か表示名と一致するもの。キロ程が空の駅（補った値）は waypointId を持たないので使わない。
+ * 駅マスタと WayPoint から、キロ程の基準点を生成。駅の waypointId（kiloposts.csv の WayPoint 列、なければ駅名）が
+ * WayPoint の識別名か表示名と一致するもの。キロ程が空の駅（補完値）は waypointId を持たないため不使用。
  */
 export function anchorsFrom(stations: StationMaster[], waypoints: WebctcWaypoint[]): KilopostAnchor[] {
   return stations.flatMap((s) => {
@@ -46,8 +46,8 @@ export function anchorsFrom(stations: StationMaster[], waypoints: WebctcWaypoint
 }
 
 /**
- * 車両を編成ごとにまとめる。位置は運転士の乗る車両、いなければ制御車、なければ先頭の車両。
- * ponytail: 両端が制御車の編成では、進行方向の先頭とは限らない（誤差は編成の長さまで）。FormationData.direction の意味が分かったら先頭を選ぶ
+ * 車両を編成ごとに集約。位置は運転士の乗る車両、いなければ制御車、なければ先頭の車両。
+ * ponytail: 両端が制御車の編成では、進行方向の先頭とは限らない（誤差は編成の長さまで）。FormationData.direction の意味の判明後に先頭を選択
  */
 export function summarizeFormations(trains: WebctcTrain[]): FormationSummary[] {
   const groups = new Map<string, WebctcTrain[]>();
@@ -69,25 +69,25 @@ export function summarizeFormations(trains: WebctcTrain[]): FormationSummary[] {
 
 export type LiveStatus =
   | { kind: "ok" }
-  /** WebCTC に列車番号の編成がない */
+  /** WebCTC に列車番号の編成なし */
   | { kind: "notFound" }
-  /** 同じ列車番号の編成が複数ある。運転士に選ばせる */
+  /** 同じ列車番号の編成が複数。運転士が選択 */
   | { kind: "ambiguous"; candidates: FormationSummary[] }
-  /** 追っている編成の名前が、行路の列車番号と食い違う（spec 3.1 の 5） */
+  /** 追跡中の編成の名前と、行路の列車番号の食い違い（spec 3.1 の 5） */
   | { kind: "mismatch"; webctc: string }
   | { kind: "error"; message: string };
 
 export interface LiveDecision {
   status: LiveStatus;
-  /** 自車の編成（位置と両数に使う） */
+  /** 自車の編成（位置と両数に使用） */
   formation: FormationSummary | null;
-  /** 次から追う編成 ID */
+  /** 次回から追跡する編成 ID */
   lock: string | null;
-  /** 名前が行路の次の列車番号に変わった */
+  /** 名前が行路の次の列車番号に変化 */
   switchToNext: boolean;
 }
 
-/** 今の編成の一覧から、自車と状態を決める（純関数） */
+/** 現在の編成の一覧から、自車と状態を決定（純関数） */
 export function decideLive(
   list: FormationSummary[],
   s: { lock: string | null; trainNo: string; nextTrainNo: string | null },
@@ -108,7 +108,7 @@ export function decideLive(
 
 export interface LiveSource {
   waypoints(): Promise<WebctcWaypoint[]>;
-  /** 編成の一覧を一定間隔で届ける。止める関数を返す */
+  /** 編成の一覧を一定間隔で通知。停止用の関数を返却 */
   watch(onList: (list: FormationSummary[]) => void, onError: (message: string) => void): () => void;
 }
 
@@ -118,7 +118,7 @@ export const POLL_INTERVAL_MS = 1000;
 export function webctcLiveSource(base = "/api", intervalMs = POLL_INTERVAL_MS): LiveSource {
   const get = async <T>(path: string): Promise<T> => {
     const res = await fetch(`${base}${path}`);
-    if (!res.ok) throw new Error(`WebCTC ${path} が ${res.status} を返した`);
+    if (!res.ok) throw new Error(`WebCTC ${path} が ${res.status} を返却`);
     return res.json();
   };
   return {

@@ -1,12 +1,12 @@
-// 文字の余白の検査（開発用。ブラウザで動かす）。面か枠を持つ要素について、
-// 文字の墨（実際に塗られる部分）と要素の内側の端との距離を測り、次を見る。
-// - 文字を直に入れている要素: 上下（左右の padding が等しいときは左右も）が釣り合っている
-// - 文字を含むすべての要素: 文字が左右の padding に食い込んでいない
-// フォントの上下の余白は書体ごとに違う（Noto Sans JP は上が広い）ので、CSS の値だけでは分からない。
-// 使い方: 開発サーバーの画面でコンソールから __checkTextInsets() を呼ぶ。
+// 文字の余白の検査（開発用。ブラウザで実行）。面か枠を持つ要素について、
+// 文字の墨（実際に塗られる部分）と要素の内側の端との距離を計測し、次を確認。
+// - 文字を直に入れている要素: 上下（左右の padding が等しい場合は左右も）の均衡
+// - 文字を含むすべての要素: 文字の左右の padding への非侵入
+// フォントの上下の余白は書体ごとに相違するため（Noto Sans JP は上が広い）、CSS の値だけでは判断不可。
+// 使用法: 開発サーバーの画面でコンソールから __checkTextInsets() を実行。
 
 export interface InsetIssue {
-	problem: '釣り合っていない' | 'padding に食い込んでいる';
+	problem: '不均衡' | 'padding への食い込み';
 	element: string;
 	text: string;
 	top: number;
@@ -36,7 +36,7 @@ function inkBox(el: Element, ctx: CanvasRenderingContext2D): Box | null {
 		const range = document.createRange();
 		range.selectNodeContents(n);
 		if (cs.writingMode.startsWith('vertical')) {
-			// 縦書きの矩形の幅はフォントの上下の高さを含むので、横方向は中心から 1em の幅で見る
+			// 縦書きの矩形の幅はフォントの上下の高さを含むため、横方向は中心から 1em の幅で判定
 			const r = range.getBoundingClientRect();
 			const half = parseFloat(cs.fontSize) / 2;
 			const cx = (r.left + r.right) / 2;
@@ -68,7 +68,7 @@ function hasOwnBox(cs: CSSStyleDeclaration): boolean {
 const hasDirectText = (el: Element) =>
 	[...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
 
-/** 釣り合っていない要素を返す。空なら問題なし */
+/** 問題のある要素を返却。空なら問題なし */
 export function checkTextInsets(root: ParentNode = document, tolerancePx = 2): InsetIssue[] {
 	const ctx = document.createElement('canvas').getContext('2d');
 	if (!ctx) return [];
@@ -95,7 +95,7 @@ export function checkTextInsets(root: ParentNode = document, tolerancePx = 2): I
 		if (unbalanced || intrudes) {
 			const round = (v: number) => Math.round(v * 10) / 10;
 			issues.push({
-				problem: unbalanced ? '釣り合っていない' : 'padding に食い込んでいる',
+				problem: unbalanced ? '不均衡' : 'padding への食い込み',
 				element: `${el.tagName.toLowerCase()}.${[...el.classList].filter((c) => !c.startsWith('svelte-')).join('.')}`,
 				text: (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 20),
 				top: round(gap.top),

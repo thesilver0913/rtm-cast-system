@@ -1,16 +1,16 @@
 // OuDiaSecond（.oud2）の読み取り。テキスト → 木構造 → 型付きの路線データ。
-// 形式は非公式なので、このファイルで確認できた範囲だけを扱う。確認した内容は docs/oud2-format.md にまとめてある。
-// フレームワーク非依存の純関数。ファイルの読み込みは呼び出し側で行い、文字列を渡す。
+// 形式は非公式のため、このファイルで確認できた範囲のみ対応。確認内容は docs/oud2-format.md に集約。
+// フレームワーク非依存の純関数。ファイルの読み込みは呼び出し側で行い、文字列を受理。
 
 export interface Oud2Node {
   /** ブロック名。`Eki.` なら "Eki" */
   name: string;
-  /** `キー=値` の行。同じキーが複数あれば最初のものを採る */
+  /** `キー=値` の行。同じキーが複数あれば最初のものを採用 */
   props: Record<string, string>;
   children: Oud2Node[];
 }
 
-/** 木構造へ。`名前.` でブロックを開き、`.` だけの行で閉じる。BOM と CRLF を許容する */
+/** 木構造へ。`名前.` でブロックを開き、`.` のみの行で閉じる。BOM と CRLF を許容 */
 export function parseOud2Tree(text: string): Oud2Node {
   const root: Oud2Node = { name: "(root)", props: {}, children: [] };
   const stack: Oud2Node[] = [root];
@@ -49,11 +49,11 @@ export interface Oud2Track {
 }
 
 export interface Oud2Station {
-  /** 路線内の並び順（0 始まり）。時刻の添字と対応する */
+  /** 路線内の並び順（0 始まり）。時刻の添字と対応 */
   index: number;
   name: string;
   tracks: Oud2Track[];
-  /** 下り・上りの本線の番線の添字。着線の指定がないときに使う */
+  /** 下り・上りの本線の番線の添字。着線の指定がない場合に使用 */
   downMain: number;
   upMain: number;
 }
@@ -84,9 +84,9 @@ export interface Oud2Train {
   number: string;
   note: string;
   canceled: boolean;
-  /** 路線の駅順（Oud2Line.stations）に揃えた配列。上りも駅順に直してある */
+  /** 路線の駅順（Oud2Line.stations）に揃えた配列。上りも駅順に変換済み */
   entries: Oud2StopEntry[];
-  /** 運用の生データ（`Operation*`）。意味の解釈はしない */
+  /** 運用の生データ（`Operation*`）。意味は未解釈 */
   operations: Record<string, string>;
 }
 
@@ -97,7 +97,7 @@ export interface Oud2Diagram {
 
 export interface Oud2Line {
   name: string;
-  /** 起点時刻（秒）。1 日の始まり。これより前の時刻は翌日として +24 時間する */
+  /** 起点時刻（秒）。1 日の始まり。これより前の時刻は翌日として +24 時間 */
   kitenSec: number;
   kijunDiaIndex: number;
   stations: Oud2Station[];
@@ -109,7 +109,7 @@ export interface Oud2Line {
 /** 時刻の文字列 → 秒。"1930"、"195910"、"530"（5:30）、"50730"（5:07:30）に対応 */
 export function parseOud2Time(s: string, kitenSec: number): number | null {
   if (!/^\d{3,6}$/.test(s)) return null;
-  const t = s.length % 2 === 1 ? "0" + s : s; // 先頭の 0 が落ちた 3 桁・5 桁を揃える
+  const t = s.length % 2 === 1 ? "0" + s : s; // 先頭の 0 が落ちた 3 桁・5 桁の補正
   const h = Number(t.slice(0, 2));
   const m = Number(t.slice(2, 4));
   const sec = t.length === 6 ? Number(t.slice(4, 6)) : 0;
@@ -120,7 +120,7 @@ export function parseOud2Time(s: string, kitenSec: number): number | null {
 
 const MODE: Record<string, Oud2StopMode> = { "0": "none", "1": "stop", "2": "pass", "3": "skip" };
 
-/** `1;1930/1931$2` の 1 駅分。空文字は「その駅に触れない」（null）。 */
+/** `1;1930/1931$2` の 1 駅分。空文字は「その駅に無関係」（null）。 */
 export function parseOud2StopEntry(raw: string, kitenSec: number): Oud2StopEntry | null {
   if (raw === "") return null;
   const [head, trackPart] = raw.split("$");
@@ -134,7 +134,7 @@ export function parseOud2StopEntry(raw: string, kitenSec: number): Oud2StopEntry
       arrival = parseOud2Time(timePart.slice(0, slash), kitenSec);
       departure = parseOud2Time(timePart.slice(slash + 1), kitenSec);
     } else {
-      // 時刻が 1 つだけのとき。起終点の判断は後段（toEntries）で行う
+      // 時刻が 1 つのみの場合。起終点の判断は後段（toEntries）
       arrival = departure = parseOud2Time(timePart, kitenSec);
     }
   }
@@ -144,8 +144,8 @@ export function parseOud2StopEntry(raw: string, kitenSec: number): Oud2StopEntry
 
 /**
  * 列車の時刻（EkiJikoku）→ 駅順の配列。
- * 上りの時刻は、路線の最後の駅から数えた順に並んでいるので、駅順に直す。
- * 末尾の空の要素は省略されていることがある。
+ * 上りの時刻は、路線の最後の駅から数えた順のため、駅順に変換。
+ * 末尾の空の要素は省略の場合あり。
  */
 export function parseEkiJikoku(
   raw: string,
@@ -168,7 +168,7 @@ export function parseEkiJikoku(
     if (!e || i >= stationCount) return;
     const si = direction === "down" ? i : stationCount - 1 - i;
     const copy = { ...e };
-    // 時刻が 1 つだけの停車駅: 起点なら発、終点なら着、途中なら着=発
+    // 時刻が 1 つのみの停車駅: 起点なら発、終点なら着、途中なら着=発
     if (copy.mode === "stop" && copy.arrival !== null && copy.arrival === copy.departure) {
       if (i === first && i !== last) copy.arrival = null;
       else if (i === last && i !== first) copy.departure = null;
@@ -181,7 +181,7 @@ export function parseEkiJikoku(
 export function parseOud2Line(text: string): Oud2Line {
   const tree = parseOud2Tree(text);
   const rosen = kids(tree, "Rosen")[0];
-  if (!rosen) throw new Error("Rosen ブロックがない。.oud2 ではない可能性がある");
+  if (!rosen) throw new Error("Rosen ブロックなし。.oud2 以外の可能性あり");
 
   const kitenRaw = rosen.props["KitenJikoku"] ?? "300";
   const kitenSec = parseOud2Time(kitenRaw.padStart(4, "0"), 0) ?? 3 * 3600;

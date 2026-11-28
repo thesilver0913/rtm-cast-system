@@ -3,7 +3,7 @@
 
 	let { trip }: { trip: TripState } = $props();
 
-	/** 略図に描く前方の距離。下端が現在位置 */
+	/** 略図に描画する前方の距離。下端が現在位置 */
 	const RANGE_M: Meters = 1000;
 	const BOTTOM = 70; // 現在位置の記号の中心（下端からの px）
 	const TOP = 20;
@@ -17,7 +17,7 @@
 		return d >= 0 && d <= RANGE_M;
 	};
 
-	// ponytail: 分岐のマスタがないので、停車駅のキロ程に分岐記号を描く
+	// ponytail: 分岐のマスタがないため、停車駅のキロ程に分岐記号を描画
 	const branches = $derived(trip.timetable.stops.filter((s) => s.kind === 'stop' && visible(s.kilopost)));
 	const homes = $derived(trip.master.signals.filter((s) => s.kind === 'home' && visible(s.kilopost)));
 </script>

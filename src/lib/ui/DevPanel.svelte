@@ -1,6 +1,6 @@
 <!--
-	開発用の操作（開発サーバーでだけ出す）。位置・時計・サーバーの受領確定を、アダプタの代わりに流す。
-	接近・停車・発車・浸水域の入退・時計の取得元・受領の確定を画面で確かめるためのもの。
+	開発用の操作（開発サーバーでのみ表示）。位置・時計・サーバーの受領確定を、アダプタの代わりに送出。
+	接近・停車・発車・浸水域の入退・時計の取得元・受領の確定の画面での確認用。
 -->
 <script lang="ts">
 	import { formatKilopost } from '../core/derive.ts';
@@ -36,13 +36,13 @@
 				checked={trip.position.valid}
 				onchange={(e) => move(trip.position.kilopost, e.currentTarget.checked)}
 			/>
-			<span class="label">測位できている</span>
+			<span class="label">測位可</span>
 		</label>
 		<div class="buttons">
 			<button
 				type="button"
 				onclick={() => store.updateClock({ type: 'sync', serverNowMs: Date.now(), deviceNowMs: Date.now() })}
-				>時計を同期</button
+				>時計の同期</button
 			>
 			<button type="button" onclick={() => store.updateClock({ type: 'lost' })}>同期の途絶</button>
 			{#each acking as n (n.id)}

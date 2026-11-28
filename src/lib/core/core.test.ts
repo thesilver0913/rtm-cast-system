@@ -1,4 +1,4 @@
-// コア関数のテスト。Node 22.18 以上なら追加の設定なしで実行できる:
+// コア関数のテスト。Node 22.18 以上なら追加の設定なしで実行可:
 //   npm test
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
@@ -72,7 +72,7 @@ test("実績の時刻は日本時間の 0 時からの秒", () => {
 
 // --- 時刻表 -----------------------------------------------------------------
 
-test("駅間時分は画面の値と一致する", () => {
+test("駅間時分と画面の値の一致", () => {
   const s = sample.timetable.stops as StopTime[];
   expect(segmentSeconds(s[0], s[1])).toBe(255); // 富田浜(通過) → 四日市: 4 15
   expect(segmentSeconds(s[1], s[2])).toBe(180); // 四日市 → 南四日市: 3 00
@@ -80,24 +80,24 @@ test("駅間時分は画面の値と一致する", () => {
   expect(segmentSeconds(s[3], s[4])).toBe(195); // 河原田 → 河曲: 3 15
 });
 
-test("サンプルの時刻表は検証を通る", () => {
+test("サンプルの時刻表の検証の成功", () => {
   expect(validateTimetable(sample.timetable.stops)).toEqual([]);
 });
 
-test("参考画像の時刻（四日市の発 .46 30）は時刻の逆転として検出される", () => {
+test("参考画像の時刻（四日市の発 .46 30）の、時刻の逆転としての検出", () => {
   const stops: StopTime[] = JSON.parse(JSON.stringify(sample.timetable.stops));
-  stops[1].departure = 49590; // 13:46:30。次駅の着 13:45:30 より遅い
+  stops[1].departure = 49590; // 13:46:30。次駅の着 13:45:30 より後
   const codes = validateTimetable(stops).map((i) => i.code);
   expect(codes.includes("time-reversal")).toBeTruthy();
 });
 
 // --- フォーカス駅 -------------------------------------------------------------
 
-test("フォーカス駅は現在位置より先の最初の停車駅（通過駅は飛ばす）", () => {
+test("フォーカス駅は現在位置より先の最初の停車駅（通過駅は除外）", () => {
   const tt = sample.timetable;
   expect(tt.stops[focusIndex(tt, 13232)].id).toBe("yokkaichi");
   expect(tt.stops[focusIndex(tt, 5000)].id).toBe("yokkaichi"); // 富田浜(通過)の手前でも四日市
-  expect(focusIndex(tt, 40000)).toBe(-1); // 終着を過ぎた
+  expect(focusIndex(tt, 40000)).toBe(-1); // 終着の通過後
 });
 
 test("駅接近の判定", () => {
@@ -107,7 +107,7 @@ test("駅接近の判定", () => {
   expect(isApproaching(tt, 13600)).toBe(true);
 });
 
-test("キロ程が減る方向の路線でもフォーカス駅を求められる", () => {
+test("キロ程が減る方向の路線でのフォーカス駅の算出", () => {
   const tt = { ...sample.timetable, kilopostDirection: -1, stops: [...sample.timetable.stops].reverse() };
   // キロ程が減る方向では、20000 m より小さいキロ程の駅が「先」。最初の停車駅は南四日市(16800)
   expect(tt.stops[focusIndex(tt, 20000)].id).toBe("minami-yokkaichi");
@@ -116,7 +116,7 @@ test("キロ程が減る方向の路線でもフォーカス駅を求められ�
 
 // --- 着線と通告 -----------------------------------------------------------------
 
-test("通告を選択しない限り、着線はダイヤの値のまま", () => {
+test("通告の非選択時、着線はダイヤの値のまま", () => {
   const st = initialState();
   const yokkaichi = st.timetable.stops[1];
   expect(displayedTrack(yokkaichi, st.notices, null)).toEqual({
@@ -127,7 +127,7 @@ test("通告を選択しない限り、着線はダイヤの値のまま", () =>
   expect(hasPendingChange(yokkaichi, st.notices)).toBe(true);
 });
 
-test("通告を選択すると、その駅の着線が通告の値でハイライトされる", () => {
+test("通告の選択で、その駅の着線を通告の値でハイライト", () => {
   const st = reduceTrip(initialState(), { type: "selectNotice", id: "n-2001" });
   const yokkaichi = st.timetable.stops[1];
   expect(displayedTrack(yokkaichi, st.notices, st.selectedNoticeId)).toEqual({
@@ -135,7 +135,7 @@ test("通告を選択すると、その駅の着線が通告の値でハイラ�
     highlighted: true,
     noticeId: "n-2001",
   });
-  // 他の駅には影響しない
+  // 他の駅には影響なし
   const kawarada = st.timetable.stops[3];
   expect(displayedTrack(kawarada, st.notices, st.selectedNoticeId).highlighted).toBe(false);
 });
@@ -150,7 +150,7 @@ test("通告の並びは未受領が先頭", () => {
   expect(list.map((n) => n.id)).toEqual(["c", "b", "a"]);
 });
 
-test("通告の受領は 未受領 → 送信中 → 受領済 の順にだけ進む", () => {
+test("通告の受領は 未受領 → 送信中 → 受領済 の順にのみ進行", () => {
   let st = initialState();
   st = reduceTrip(st, { type: "ackConfirmed", id: "n-2001" }); // 順序違いは無視
   expect(st.notices[0].status).toBe("unacked");
@@ -160,7 +160,7 @@ test("通告の受領は 未受領 → 送信中 → 受領済 の順にだけ�
   expect(st.notices[0].status).toBe("acked");
 });
 
-test("存在しない通告は選択できない", () => {
+test("存在しない通告の選択は不可", () => {
   const st = initialState();
   expect(reduceTrip(st, { type: "selectNotice", id: "nope" })).toBe(st);
 });
@@ -180,22 +180,22 @@ test("走行 → 接近 → 停車 → 発車 の遷移と実績の記録", () =
   expect(st.actuals).toEqual([{ stationId: "yokkaichi", arrival: 49295, departure: 49352 }]);
 });
 
-test("「戻る」は直前の実績記録を取り消す", () => {
+test("「戻る」による直前の実績記録の取り消し", () => {
   let st = initialState();
   st = reduceTrip(st, { type: "approach" });
   st = reduceTrip(st, { type: "arrive", atSec: 49295 });
   const stopped = st;
-  st = reduceTrip(st, { type: "undo" }); // 停車 → 接近、着の記録が消える
+  st = reduceTrip(st, { type: "undo" }); // 停車 → 接近、着の記録の消去
   expect(st.phase).toBe("approaching");
   expect(st.actuals).toEqual([]);
 
   st = reduceTrip(stopped, { type: "depart", atSec: 49352 });
-  st = reduceTrip(st, { type: "undo" }); // 発車 → 停車、発の記録だけ消える
+  st = reduceTrip(st, { type: "undo" }); // 発車 → 停車、発の記録のみ消去
   expect(st.phase).toBe("stopped");
   expect(st.actuals).toEqual([{ stationId: "yokkaichi", arrival: 49295, departure: null }]);
 });
 
-test("発車した駅はフォーカス駅から外れ、手前で停まっていても再び接近にならない", () => {
+test("発車した駅はフォーカス駅から除外し、手前で停止中でも再接近は不成立", () => {
   let st: TripState = { ...initialState(), position: { ...initialState().position, kilopost: 13900 } }; // 四日市(14000)の 100 m 手前
   st = reduceTrip(st, { type: "approach" });
   st = reduceTrip(st, { type: "arrive", atSec: 49295 });
@@ -203,13 +203,13 @@ test("発車した駅はフォーカス駅から外れ、手前で停まって�
   expect(st.timetable.stops[focusIndex(st.timetable, 13900, st.actuals)].id).toBe("minami-yokkaichi");
   st = applyPosition(st, { kilopost: 13950, accuracy: 5, updatedAtMs: 1, valid: true });
   expect(st.phase).toBe("running");
-  st = reduceTrip(st, { type: "undo" }); // 発車を取り消すと四日市に戻る
+  st = reduceTrip(st, { type: "undo" }); // 発車の取り消しで四日市へ復帰
   expect(st.timetable.stops[focusIndex(st.timetable, 13950, st.actuals)].id).toBe("yokkaichi");
 });
 
 // --- 位置の更新 -------------------------------------------------------------------
 
-test("位置の更新で、停車駅に近づくと接近になり、浸水域のタグも変わる", () => {
+test("位置の更新による停車駅への接近と、浸水域のタグの変化", () => {
   const pos = (kilopost: number, valid = true) => ({ kilopost, accuracy: 5, updatedAtMs: kilopost, valid });
   let st = applyPosition(initialState(), pos(13232));
   expect(st.phase).toBe("running");
@@ -217,7 +217,7 @@ test("位置の更新で、停車駅に近づくと接近になり、浸水域�
   expect(st.phase).toBe("approaching");
 
   st = applyPosition({ ...initialState(), phase: "stopped" }, pos(13600));
-  expect(st.phase).toBe("stopped"); // 停車中は接近に戻さない
+  expect(st.phase).toBe("stopped"); // 停車中は接近へ戻さない
 
   st = applyPosition(initialState(), pos(20500));
   expect(st.hazard).toBe("inside");
@@ -225,7 +225,7 @@ test("位置の更新で、停車駅に近づくと接近になり、浸水域�
   expect(st.hazard).toBe("inside"); // 境界の幅の内側
 });
 
-test("測位不可のときはキロ程を据え置き、フォーカス駅を保持する", () => {
+test("測位不可時のキロ程の据え置きとフォーカス駅の保持", () => {
   const st = applyPosition(initialState(), { kilopost: 0, accuracy: 0, updatedAtMs: 99, valid: false });
   expect(st.position).toEqual({ kilopost: 13232, accuracy: 5, updatedAtMs: 99, valid: false });
   expect(st.phase).toBe("running");
@@ -233,7 +233,7 @@ test("測位不可のときはキロ程を据え置き、フォーカス駅を�
 
 // --- 時計 -----------------------------------------------------------------------
 
-test("時計は同期が途絶えると端末時計へ切り替わり、オフセットは保持される", () => {
+test("同期の途絶による端末時計への切り替えと、オフセットの保持", () => {
   let clock = reduceClock(
     { source: "device", offsetMs: 0, lastSyncedAtMs: null },
     { type: "sync", serverNowMs: 1_000_500, deviceNowMs: 1_000_000 },
@@ -248,43 +248,43 @@ test("時計は同期が途絶えると端末時計へ切り替わり、オフ�
 
 // --- 浸水域 ---------------------------------------------------------------------
 
-test("浸水域のタグは境界でちらつかない", () => {
+test("浸水域のタグの境界でのちらつきの防止", () => {
   const zones = sample.master.hazardZones; // 20000〜21000
   expect(nextHazardState("outside", 19990, zones)).toBe("outside");
   expect(nextHazardState("outside", 20000, zones)).toBe("inside");
   expect(nextHazardState("inside", 19990, zones)).toBe("inside"); // 幅の内側
-  expect(nextHazardState("inside", 19979, zones)).toBe("outside"); // 幅を超えて離れた
+  expect(nextHazardState("inside", 19979, zones)).toBe("outside"); // 幅を超えて離脱
 });
 
-test("速度制限標は、現在位置からフォーカス駅までの間にかかる制限を出す", () => {
+test("速度制限標は、現在位置からフォーカス駅までの間の制限を表示", () => {
   const { timetable: tt, master } = initialState();
   const limits = master.speedLimits; // 13500〜13900 m、70 km/h
   expect(upcomingSpeedLimit(tt, limits, 13232)?.kmh).toBe(70); // 手前
   expect(upcomingSpeedLimit(tt, limits, 13700)?.kmh).toBe(70); // 区間の中
-  expect(upcomingSpeedLimit(tt, limits, 13950)).toBeNull(); // 通り過ぎた
-  expect(upcomingSpeedLimit(tt, limits, 15000)).toBeNull(); // 次のフォーカス駅（南四日市）までにはない
-  // 下り向き（キロ程が減る）でも同じ
+  expect(upcomingSpeedLimit(tt, limits, 13950)).toBeNull(); // 通過後
+  expect(upcomingSpeedLimit(tt, limits, 15000)).toBeNull(); // 次のフォーカス駅（南四日市）までになし
+  // 下り向き（キロ程が減少）でも同様
   const down = { ...tt, kilopostDirection: -1 as const, stops: [...tt.stops].reverse() };
   const downLimits = [{ kind: "restriction" as const, fromKilopost: 14100, toKilopost: 14300, kmh: 45, temporary: false }];
   expect(upcomingSpeedLimit(down, downLimits, 14500)?.kmh).toBe(45); // フォーカス駅は四日市（14000 m）
-  expect(upcomingSpeedLimit(down, limits, 14500)).toBeNull(); // 駅の先の制限は出さない
+  expect(upcomingSpeedLimit(down, limits, 14500)).toBeNull(); // 駅の先の制限は非表示
 });
 
-test("速度制限標には区間の最高速度を出さない", () => {
+test("速度制限標に区間の最高速度は非表示", () => {
   const { timetable: tt } = initialState();
   const onlySection = [{ kind: "section" as const, fromKilopost: 13000, toKilopost: 13900, kmh: 85, temporary: false }];
   expect(upcomingSpeedLimit(tt, onlySection, 13232)).toBeNull();
 });
 
-test("ヘッダーの区間速度は、現在位置を含む区間から進行方向へ 2 区間を駅の略称で出す", () => {
+test("ヘッダーの区間速度は、現在位置を含む区間から進行方向へ 2 区間を駅の略称で表示", () => {
   const { timetable: tt, master } = initialState();
   const rows = (k: number) => sectionSpeedRows(tt, master.speedLimits, master.stations, k);
   expect(rows(13232)).toEqual([
     { from: "名", to: "河", kmh: 120 },
     { from: "河", to: "亀", kmh: 95 },
   ]);
-  expect(rows(30000)).toEqual([{ from: "河", to: "亀", kmh: 95 }]); // 名〜河 は通り過ぎた
-  // 下り向き（キロ程が減る）では、区間の端も進行方向の順になる
+  expect(rows(30000)).toEqual([{ from: "河", to: "亀", kmh: 95 }]); // 名〜河 は通過後
+  // 下り向き（キロ程が減少）では、区間の端も進行方向の順
   const down = { ...tt, kilopostDirection: -1 as const };
   expect(sectionSpeedRows(down, master.speedLimits, master.stations, 30000)).toEqual([
     { from: "亀", to: "河", kmh: 95 },
@@ -292,25 +292,25 @@ test("ヘッダーの区間速度は、現在位置を含む区間から進行�
   ]);
 });
 
-test("菱形の停止位置目標は、駅ごとのマスタを使い、なければ編成両数を出す", () => {
+test("菱形の停止位置目標は駅ごとのマスタ、なければ編成両数", () => {
   const { timetable: tt, master } = initialState();
   const yokkaichi = tt.stops[1];
   const minami = tt.stops[2];
-  expect(stopTargetLabel(yokkaichi, "上本", 2, master.stopTargets)).toBe("4"); // マスタ（2 両でも 4 に停める）
+  expect(stopTargetLabel(yokkaichi, "上本", 2, master.stopTargets)).toBe("4"); // マスタ（2 両でも 4 に停止）
   expect(stopTargetLabel(yokkaichi, "上本", 4, master.stopTargets)).toBe("4"); // マスタにない両数 → 両数
   expect(stopTargetLabel(minami, "下本", 2, master.stopTargets)).toBe("2"); // マスタにない駅 → 両数
   const byTrack = [{ stationId: "yokkaichi", track: "下本", carCount: 2, target: "6" }];
-  expect(stopTargetLabel(yokkaichi, "下本", 2, byTrack)).toBe("6"); // 着線を限ったもの
+  expect(stopTargetLabel(yokkaichi, "下本", 2, byTrack)).toBe("6"); // 着線の限定
   expect(stopTargetLabel(yokkaichi, "上本", 2, byTrack)).toBe("2");
 });
 
 // --- 座標 → キロ程 -----------------------------------------------------------
 
-test("座標をキロ程にする（最も近い区間に射影して内分。端は外へ延ばし、遠ければ測位不可）", () => {
-  // 実際の WayPoint に近い形: z が増える向きに駅が並ぶ（湊川桜宮 3300 m、磯上公園 4100 m、東元町 5200 m）
+test("座標からキロ程への変換（最寄りの区間に射影して内分。端は外へ延長、遠ければ測位不可）", () => {
+  // 実際の WayPoint に近い形: z が増える向きに駅が並列（湊川桜宮 3300 m、磯上公園 4100 m、東元町 5200 m）
   const anchors = [
     { kilopost: 4100, x: -1587, z: -597 },
-    { kilopost: 3300, x: -1630, z: -1428 }, // 順不同でもよい
+    { kilopost: 3300, x: -1630, z: -1428 }, // 順不同で可
     { kilopost: 5200, x: -1558, z: 480 },
   ];
   const mid = kilopostFromPos(anchors, (-1630 + -1587) / 2, (-1428 + -597) / 2)!;
@@ -318,6 +318,6 @@ test("座標をキロ程にする（最も近い区間に射影して内分。�
   expect(mid.offset).toBeLessThan(1);
   expect(kilopostFromPos(anchors, -1630, -1428)!.kilopost).toBe(3300);
   expect(kilopostFromPos(anchors, -1630 - 4, -1428 - 400)!.kilopost).toBeLessThan(3300); // 手前の端の外（車庫）
-  expect(kilopostFromPos(anchors, -1400, -1000)).toBe(null); // 線路から 200 m 離れている
-  expect(kilopostFromPos([anchors[0]], -1587, -597)).toBe(null); // 基準点が 1 つでは決められない
+  expect(kilopostFromPos(anchors, -1400, -1000)).toBe(null); // 線路から 200 m の離隔
+  expect(kilopostFromPos([anchors[0]], -1587, -597)).toBe(null); // 基準点が 1 つでは決定不可
 });

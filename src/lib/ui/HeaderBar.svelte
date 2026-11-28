@@ -2,13 +2,13 @@
 	import type { SectionSpeedRow } from '../core/derive.ts';
 	import type { Train } from '../core/types.ts';
 
-	// ontrain: 列車番号のタップ（行路・列車の選び直し）。なければ押せない
+	// ontrain: 列車番号のタップ（行路・列車の再選択）。なければ押下不可
 	let { train, speeds, ontrain }: { train: Train; speeds: SectionSpeedRow[]; ontrain?: () => void } = $props();
 </script>
 
 <header class="header">
 	<div class="identity">
-		<button type="button" class="train-no" disabled={!ontrain} onclick={ontrain} aria-label="列車{train.trainNo}（押すと列車を選び直す）"
+		<button type="button" class="train-no" disabled={!ontrain} onclick={ontrain} aria-label="列車{train.trainNo}（押下で列車の再選択）"
 			>{train.trainNo}</button
 		>
 		{#if train.formation.model}
@@ -25,7 +25,7 @@
 		</dl>
 	</div>
 
-	<!-- 通知・設定・状態。操作は後の段階で付ける -->
+	<!-- 通知・設定・状態。操作は後の段階で実装 -->
 	<div class="icons">
 		<svg viewBox="0 0 28 28" role="img" aria-label="通知">
 			<path d="M8 19V12.5a6 6 0 0 1 12 0V19l2 2.5H6Z" />

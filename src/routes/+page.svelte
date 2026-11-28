@@ -1,8 +1,8 @@
 <!--
-	本番の入口。起動時にマスタを取り（MasterSource）、行路と列車を選んで運転の画面に入る（spec 3.1）。
-	ヘッダーの列車番号を押すと選び直せる。
-	WebCTC（LiveSource）から自車を探し、位置と編成両数を流す。名前が行路の次の列車番号に変わったら次の列車へ切り替える。
-	検索パラメータ live=off で WebCTC を使わない（開発用の操作で位置を動かすとき）。
+	本番の入口。起動時にマスタを取得し（MasterSource）、行路と列車の選択後に運転の画面へ移行（spec 3.1）。
+	ヘッダーの列車番号の押下で再選択。
+	WebCTC（LiveSource）から自車を特定し、位置と編成両数を送出。名前が行路の次の列車番号に変われば次の列車へ切り替え。
+	検索パラメータ live=off で WebCTC を不使用（開発用の操作で位置を動かす場合）。
 -->
 <script lang="ts">
 	import { httpMasterSource, tripStateOf, type RouteMaster, type WorkSummary } from '#lib/adapters/master-source.ts';
@@ -39,7 +39,7 @@
 			}, (e) => (failure = e instanceof Error ? e.message : String(e)));
 	});
 
-	// 運転の画面にいる間だけ WebCTC を見る
+	// 運転の画面の表示中のみ WebCTC を監視
 	$effect(() => {
 		if (!liveOn || !store || picking) return;
 		return live.watch(onList, (message) => {
@@ -56,7 +56,7 @@
 		const next = work.trains[work.trains.findIndex((t) => t.key === current!.train) + 1] ?? null;
 		const d = decideLive(list, { lock, trainNo: store.state.train.trainNo, nextTrainNo: next?.trainNo ?? null });
 		lock = d.lock;
-		// 同じ番号が複数になったときに一度だけ、自車を選ぶダイアログを出す（閉じたら帯から開き直す）
+		// 同一番号の複数化の時点で一度だけ、自車の選択ダイアログを表示（閉じた後は帯から再表示）
 		if (d.status.kind === 'ambiguous' && liveStatus?.kind !== 'ambiguous') choosing = true;
 		liveStatus = d.status;
 		if (d.switchToNext && next) {
@@ -70,11 +70,11 @@
 		store.updateCarCount(d.formation.carCount);
 	}
 
-	/** keepLock: 折り返しで同じ編成のまま次の列車へ移るとき */
+	/** keepLock: 折り返しで同じ編成のまま次の列車へ移行する場合 */
 	function pick(work: WorkSummary, key: string, keepLock = false) {
 		const t = route?.train(key);
 		if (!route || !t) return;
-		// 検証の警告は画面の外（コンソール）に出す
+		// 検証の警告は画面の外（コンソール）に出力
 		if (t.issues.length) console.warn(`時刻表の警告（${key}）`, t.issues);
 		const next = new TripStore(
 			tripStateOf({
@@ -85,7 +85,7 @@
 				master: route.master
 			})
 		);
-		next.updatePosition(next.state.position); // 接近と浸水域を初期位置から決める
+		next.updatePosition(next.state.position); // 接近と浸水域を初期位置から決定
 		if (!keepLock) lock = null;
 		store = next;
 		current = { work: work.name, train: key };
@@ -96,13 +96,13 @@
 		const no = store?.state.train.trainNo;
 		switch (liveStatus?.kind) {
 			case 'notFound':
-				return `WebCTC に ${no} の列車が見つからない`;
+				return `WebCTC に ${no} の列車なし`;
 			case 'mismatch':
 				return `WebCTC: ${liveStatus.webctc || '名前なし'} / 行路: ${no}`;
 			case 'ambiguous':
-				return `WebCTC に ${no} の列車が ${liveStatus.candidates.length} 本ある。押して自車を選ぶ`;
+				return `WebCTC に ${no} の列車が ${liveStatus.candidates.length} 本。押下で自車の選択`;
 			case 'error':
-				return `WebCTC につながらない（${liveStatus.message}）`;
+				return `WebCTC 接続不可（${liveStatus.message}）`;
 			default:
 				return null;
 		}

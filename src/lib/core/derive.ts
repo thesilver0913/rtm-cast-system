@@ -1,5 +1,5 @@
 // 導出値と表示用の整形。すべて純関数（副作用・現在時刻の参照なし）。
-// 数値の閾値は調整可能な定数として先頭にまとめる。値の根拠は docs/spec.md の「調整値」を参照。
+// 数値の閾値は調整可能な定数として先頭に集約。値の一覧は docs/tasks.md の「実機で決める調整値」。
 
 import type {
   Actual,
@@ -16,13 +16,13 @@ import type {
   Timetable,
 } from "./types.ts";
 
-/** 駅接近とみなす距離。仮の値。実機で調整する */
+/** 駅接近とみなす距離。仮の値。実機で調整 */
 export const APPROACH_DISTANCE_M: Meters = 500;
-/** 浸水域の境界でタグがちらつかないようにする幅。仮の値 */
+/** 浸水域の境界でのタグのちらつきの防止幅。仮の値 */
 export const HAZARD_HYSTERESIS_M: Meters = 20;
-/** サーバー同期がこの時間途絶えたら端末時計へ切り替える。仮の値 */
+/** この時間のサーバー同期の途絶で端末時計へ切り替え。仮の値 */
 export const CLOCK_STALE_AFTER_MS = 10_000;
-/** 列車の座標が、駅を結んだ折れ線からこれ以上離れていたら測位不可にする（別の線路にいる、など）。仮の値 */
+/** 列車の座標が、駅を結んだ折れ線からこれ以上の離隔で測位不可（別の線路にいる場合など）。仮の値 */
 export const POSITION_MAX_OFFSET_M: Meters = 60;
 
 // ---------------------------------------------------------------------------
@@ -56,7 +56,7 @@ export function formatSegment(sec: number): { min: string; sec: string } {
   return { min: String(Math.floor(sec / 60)), sec: pad2(sec % 60) };
 }
 
-/** 時計の表示。サーバー時刻補正後の時刻を 13:08 03 の形に分ける */
+/** 時計の表示。サーバー時刻補正後の時刻を 13:08 03 の形に分割 */
 export function formatClockHMS(nowMs: number, timeZoneOffsetMin = 540): { hm: string; sec: string } {
   const d = new Date(nowMs + timeZoneOffsetMin * 60_000);
   return {
@@ -74,13 +74,13 @@ export function correctedNowMs(clock: ClockState, deviceNowMs: number): number {
   return deviceNowMs + clock.offsetMs;
 }
 
-/** 補正後の時刻(ms)を 0 時からの秒にする（停車・発車の実績に使う）。既定は日本時間
- * ponytail: 24 時を過ぎる列車でも 0 時からの秒になる。遅延の計算を足すときに時刻表の 24 時超へ揃える */
+/** 補正後の時刻(ms)を 0 時からの秒に変換（停車・発車の実績に使用）。既定は日本時間
+ * ponytail: 24 時を過ぎる列車でも 0 時からの秒。遅延の計算の追加時に時刻表の 24 時超へ統一 */
 export function secondsOfDayAt(nowMs: number, timeZoneOffsetMin = 540): SecondsOfDay {
   return Math.floor((nowMs / 1000 + timeZoneOffsetMin * 60) % 86400);
 }
 
-/** 現在の取得元。同期が途絶えていたら "device"。オフセットは最後の値を保持する */
+/** 現在の取得元。同期の途絶中は "device"。オフセットは最後の値を保持 */
 export function clockSourceAt(clock: ClockState, deviceNowMs: number): "server" | "device" {
   if (clock.source === "device" || clock.lastSyncedAtMs === null) return "device";
   return deviceNowMs - clock.lastSyncedAtMs > CLOCK_STALE_AFTER_MS ? "device" : "server";
@@ -92,7 +92,7 @@ export function clockSourceAt(clock: ClockState, deviceNowMs: number): "server" 
 
 /**
  * 駅間時分(秒) = 次駅の着時刻 − 前駅の発時刻。
- * 前駅が通過駅なら、departure に入っている通過時刻を使う。どちらかが欠けていれば null。
+ * 前駅が通過駅なら、departure に格納した通過時刻を使用。どちらかが欠けていれば null。
  */
 export function segmentSeconds(prev: StopTime, next: StopTime): number | null {
   if (prev.departure === null || next.arrival === null) return null;
@@ -106,9 +106,9 @@ export interface TimetableIssue {
 }
 
 /**
- * 受信した時刻表の整合性を検証する。
- * 「発 ≧ 着」「次駅の着 ≧ 前駅の発」を満たさないものを返す。
- * 返り値が空なら問題なし。問題があっても表示は止めず、警告として扱う。
+ * 受信した時刻表の整合性の検証。
+ * 「発 ≧ 着」「次駅の着 ≧ 前駅の発」を満たさないものを返却。
+ * 返り値が空なら問題なし。問題があっても表示は継続し、警告として扱う。
  */
 export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
   const issues: TimetableIssue[] = [];
@@ -117,14 +117,14 @@ export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
       issues.push({
         code: "arrival-after-departure",
         stationId: s.id,
-        message: `${s.station}: 着が発より遅い`,
+        message: `${s.station}: 着が発より後`,
       });
     }
     if (s.kind === "pass" && s.arrival !== null) {
-      issues.push({ code: "pass-has-arrival", stationId: s.id, message: `${s.station}: 通過駅に着時刻がある` });
+      issues.push({ code: "pass-has-arrival", stationId: s.id, message: `${s.station}: 通過駅に着時刻あり` });
     }
     if (s.kind === "stop" && s.arrival === null && i > 0) {
-      issues.push({ code: "stop-missing-arrival", stationId: s.id, message: `${s.station}: 停車駅に着時刻がない` });
+      issues.push({ code: "stop-missing-arrival", stationId: s.id, message: `${s.station}: 停車駅に着時刻なし` });
     }
     if (i > 0) {
       const gap = segmentSeconds(stops[i - 1], s);
@@ -132,7 +132,7 @@ export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
         issues.push({
           code: "time-reversal",
           stationId: s.id,
-          message: `${stops[i - 1].station}→${s.station}: 前駅の発より先に着いている`,
+          message: `${stops[i - 1].station}→${s.station}: 前駅の発より前に到着`,
         });
       }
     }
@@ -146,7 +146,7 @@ export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
 
 /**
  * フォーカス駅（次の停車駅）の添字。現在キロ程より進行方向にある最初の停車駅。
- * 発の実績がある駅（発車済み）は飛ばす。停止位置が駅のキロ程の手前でも、発車した駅に戻らないため。
+ * 発の実績がある駅（発車済み）は除外。停止位置が駅のキロ程の手前でも、発車した駅への逆戻りを防ぐため。
  * 該当なし（終着を過ぎた等）は -1。
  */
 export function focusIndex(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): number {
@@ -175,8 +175,8 @@ export function isApproaching(
 }
 
 /**
- * 速度制限標に出す制限。現在位置からフォーカス駅までの間にかかる、いちばん手前の制限。
- * 制限区間の中にいる間も出す。フォーカス駅がなければ null。
+ * 速度制限標に出す制限。現在位置からフォーカス駅までの間の、最も手前の制限。
+ * 制限区間の中でも表示。フォーカス駅がなければ null。
  */
 export function upcomingSpeedLimit(
   tt: Timetable,
@@ -205,7 +205,7 @@ export interface SectionSpeedRow {
 
 /**
  * ヘッダーの区間速度の行。現在位置を含む区間から進行方向へ count 区間。
- * 区間の端は最寄りの駅の略称にする。
+ * 区間の端は最寄りの駅の略称。
  */
 export function sectionSpeedRows(
   tt: Timetable,
@@ -244,7 +244,7 @@ export function stopTargetLabel(stop: StopTime, track: string, carCount: number,
 
 export interface DisplayedTrack {
   track: string;
-  /** 通告の値を表示しているとき true（ハイライトする） */
+  /** 通告の値の表示中は true（ハイライト） */
   highlighted: boolean;
   /** 表示の元になった通告。ダイヤの値のとき null */
   noticeId: string | null;
@@ -252,8 +252,8 @@ export interface DisplayedTrack {
 
 /**
  * 駅カードに出す着線。
- * 選択中の通告がその駅の着線変更ならその値（ハイライト付き）、そうでなければダイヤの値。
- * 通告を選択していない限り、未受領でもダイヤの値のまま。
+ * 選択中の通告がその駅の着線変更ならその値（ハイライト付き）、それ以外はダイヤの値。
+ * 通告の非選択時は、未受領でもダイヤの値のまま。
  */
 export function displayedTrack(stop: StopTime, notices: Notice[], selectedNoticeId: string | null): DisplayedTrack {
   const selected = notices.find((n) => n.id === selectedNoticeId);
@@ -263,7 +263,7 @@ export function displayedTrack(stop: StopTime, notices: Notice[], selectedNotice
   return { track: stop.plannedTrack, highlighted: false, noticeId: null };
 }
 
-/** その駅に関わる通告があるか（駅カードに「変更あり」を出すかの判断に使う。表示は任意） */
+/** その駅に関わる通告の有無（駅カードの「変更あり」の判断に使用。表示は任意） */
 export function hasPendingChange(stop: StopTime, notices: Notice[]): boolean {
   return notices.some(
     (n) => n.status !== "acked" && n.kind.type === "trackChange" && n.kind.stationId === stop.id,
@@ -286,8 +286,8 @@ const lo = (z: HazardZone) => Math.min(z.fromKilopost, z.toKilopost);
 const hi = (z: HazardZone) => Math.max(z.fromKilopost, z.toKilopost);
 
 /**
- * 浸水域の状態。入るときは区間の内側、出るときは区間の外側へ margin だけ離れてから戻す。
- * 境界付近で位置が揺れても、タグがちらつかない。
+ * 浸水域の状態。進入は区間の内側、退出は区間の外側へ margin の離脱後。
+ * 境界付近の位置の揺れによるタグのちらつきを防止。
  */
 export function nextHazardState(
   prev: HazardState,
@@ -305,7 +305,7 @@ export function nextHazardState(
 // 座標 → キロ程
 // ---------------------------------------------------------------------------
 
-/** キロ程の基準点（駅の WayPoint）。x, z はワールド座標（1 ブロック = 1 m とみなす） */
+/** キロ程の基準点（駅の WayPoint）。x, z はワールド座標（1 ブロック = 1 m と見なす） */
 export interface KilopostAnchor {
   kilopost: Meters;
   x: number;
@@ -313,9 +313,9 @@ export interface KilopostAnchor {
 }
 
 /**
- * ワールド座標をキロ程にする。基準点をキロ程の順に結んだ折れ線のうち、いちばん近い区間へ射影して内分する。
- * 両端の区間は外へ延ばす（車庫・引上線など）。折れ線からの距離が maxOffset を超えたら null（測位不可）。
- * ponytail: 区間を直線とみなす。曲線で誤差が出る区間は、基準点（WayPoint）を足して細かくする
+ * ワールド座標からキロ程への変換。基準点をキロ程の順に結んだ折れ線のうち、最寄りの区間へ射影して内分。
+ * 両端の区間は外へ延長（車庫・引上線など）。折れ線からの距離が maxOffset 超過で null（測位不可）。
+ * ponytail: 区間を直線と見なす。曲線で誤差が出る区間は、基準点（WayPoint）の追加で細分化
  */
 export function kilopostFromPos(
   anchors: KilopostAnchor[],

@@ -1,6 +1,6 @@
 <!--
-	行路の選択（spec 3.1）。行路を選ぶとその行路の列車の一覧になり、列車を選ぶと運転の画面に入る。
-	WebCTC との突き合わせ（自車の特定・折り返しの自動切り替え）は M5。今は手で選ぶ。
+	行路の選択（spec 3.1）。行路の選択でその行路の列車の一覧へ、列車の選択で運転の画面へ移行。
+	WebCTC との照合（自車の特定・折り返しの自動切り替え）はルート側（M5）。
 -->
 <script lang="ts">
 	import { formatClockParts } from '../core/derive.ts';
@@ -13,10 +13,10 @@
 		oncancel
 	}: {
 		works: WorkSummary[];
-		/** 運転中の行路と列車（選び直しのとき）。初回は null */
+		/** 運転中の行路と列車（再選択時）。初回は null */
 		current: { work: string; train: string } | null;
 		onpick: (work: WorkSummary, trainKey: string) => void;
-		/** 選び直しをやめて運転の画面へ戻る。初回はない */
+		/** 再選択を中止して運転の画面へ復帰。初回はなし */
 		oncancel?: () => void;
 	} = $props();
 
@@ -35,7 +35,7 @@
 		{#if work}
 			<button type="button" class="back" onclick={() => (opened = null)}>行路の一覧</button>
 		{/if}
-		<h1>{work ? `${work.name} の列車` : '行路を選ぶ'}</h1>
+		<h1>{work ? `${work.name} の列車` : '行路の選択'}</h1>
 		{#if oncancel}
 			<button type="button" class="back cancel" onclick={oncancel}>運転に戻る</button>
 		{/if}
