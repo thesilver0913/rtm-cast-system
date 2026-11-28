@@ -30,6 +30,7 @@
 			<StationCard
 				{stop}
 				focused
+				stopped={trip.phase === 'stopped'}
 				{track}
 				target={stopTargetLabel(stop, track.track, trip.train.formation.carCount, trip.master.stopTargets)}
 			/>

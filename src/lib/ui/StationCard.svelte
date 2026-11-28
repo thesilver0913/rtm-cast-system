@@ -6,8 +6,16 @@
 		stop,
 		focused,
 		track,
-		target
-	}: { stop: StopTime; focused: boolean; track?: DisplayedTrack; target?: string } = $props();
+		target,
+		stopped = false
+	}: {
+		stop: StopTime;
+		focused: boolean;
+		track?: DisplayedTrack;
+		target?: string;
+		/** 停車中。発時刻があれば着時刻に代えて表示 */
+		stopped?: boolean;
+	} = $props();
 
 	const POSITION: Record<StopPosition, string> = { all: '全車', front: '前寄', rear: '後寄' };
 	// フォーカス駅の駅名の文字の大きさ。駅名以外（停チップ・着線・菱形・間隔）の幅を除いた残りに、
@@ -16,7 +24,13 @@
 	const em = (t: string) => [...t].reduce((n, c) => n + (c.charCodeAt(0) < 0x80 ? 0.6 : 1), 0);
 	const others = $derived(56 + 14 + (track ? em(track.track) * 40 + 12 + 14 : 0) + (target ? 96 + 14 : 0));
 	const nameFit = $derived(`calc((100cqw - ${others}px) / ${Math.max(Math.ceil(em(stop.station) / 2), 1)})`);
-	const arrival = $derived(stop.arrival === null ? null : formatClockParts(stop.arrival));
+	const time = $derived(
+		stopped && stop.departure !== null
+			? { ...formatClockParts(stop.departure), label: '発' }
+			: stop.arrival === null
+				? null
+				: { ...formatClockParts(stop.arrival), label: '着' }
+	);
 </script>
 
 <article class="card" class:focused aria-current={focused ? 'location' : undefined}>
@@ -33,8 +47,8 @@
 				<text x="50" y="52">{target}</text>
 			</svg>
 		{/if}
-		{#if arrival}
-			<span class="arrival">{arrival.hm}<small>{arrival.sec}</small><small>着</small></span>
+		{#if time}
+			<span class="arrival">{time.hm}<small>{time.sec}</small><small>{time.label}</small></span>
 		{/if}
 		{#if stop.stopPosition}
 			<span class="stop-position" aria-label="停止位置 {POSITION[stop.stopPosition]}">

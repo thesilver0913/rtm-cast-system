@@ -79,7 +79,7 @@ Screen（iPad 縦、黒背景）
 │   │   └─ StationRow［駅名｜着｜発］ + SegmentTime（駅間時分）
 │   ├─ PerspectiveLane（中央）
 │   │   ├─ StationCard（非フォーカス）
-│   │   ├─ StationCard（フォーカス）［停チップ｜着線｜停止位置目標（菱形）｜着時刻｜停止位置］
+│   │   ├─ StationCard（フォーカス）［停チップ｜着線｜停止位置目標（菱形）｜着時刻（停車中は発時刻）｜停止位置］
 │   │   └─ SpeedLimitSign
 │   └─ RouteDiagram（右）［分岐記号｜場内信号機｜現在位置矢印］
 └─ ActionBar［Clock｜戻る｜停車/発車］
@@ -92,7 +92,7 @@ Screen（iPad 縦、黒背景）
 | 部品 | 状態 |
 |---|---|
 | StationRow | 停車（青枠）/ 通過（灰色、着は `--`）/ 通過済み（灰色） |
-| StationCard | 非フォーカス（灰面）/ フォーカス（黒面、青の太枠、拡大）。フォーカス駅の駅名は 44 px を上限に、長い駅名は最大 2 行へ折り返して縮小（カードの幅を超えないため） |
+| StationCard | 非フォーカス（灰面）/ フォーカス（黒面、青の太枠、拡大）。フォーカス駅の駅名は 44 px を上限に、長い駅名は最大 2 行へ折り返して縮小（カードの幅を超えないため）。停車中は着時刻に代えて発時刻（終着など発時刻のない駅は着時刻のまま） |
 | NoticeCard | 未受領（赤バッジ）/ 送信中 / 受領済 / 選択中（ハイライト） |
 | 浸水域タグ | 平常（灰）/ 浸水域内（着色） |
 | 時計 | サーバー同期 / 端末時計（印付き） |
@@ -206,7 +206,7 @@ stateDiagram-v2
 | 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
 | 浸水域タグ（`ContextBar`） | `hazard`（`applyPosition` が `position` と `master.hazardZones` から更新） | 位置更新時 |
 | ストリップ（`TimetableStrip`） | `timetable`、フォーカス駅（`focusIndex`）、駅間時分（`segmentSeconds`） | フォーカス駅の変化時 |
-| レーン（`PerspectiveLane`/`StationCard`） | `timetable`、フォーカス駅、着線（`displayedTrack`：`notices`、`selectedNoticeId`）、停止位置目標（`stopTargetLabel`：`master.stopTargets`、`train.formation.carCount`、表示中の着線） | フォーカス駅・選択の変化時 |
+| レーン（`PerspectiveLane`/`StationCard`） | `timetable`、フォーカス駅、着線（`displayedTrack`：`notices`、`selectedNoticeId`）、停止位置目標（`stopTargetLabel`：`master.stopTargets`、`train.formation.carCount`、表示中の着線）、着発の時刻（`phase`） | フォーカス駅・選択・停車の変化時 |
 | 速度制限標（`PerspectiveLane`） | `master.speedLimits` の `kind: "restriction"`、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
 | 略図（`RouteDiagram`） | `position`、`master.signals`、`timetable`（分岐記号は仮に停車駅のキロ程） | 位置更新時 |
 | 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに取得 | 1 Hz（秒の部分だけ再描画） |
