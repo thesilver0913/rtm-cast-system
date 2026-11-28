@@ -1,5 +1,6 @@
 <!--
 	行路の選択（spec 3.1）。行路の選択でその行路の列車の一覧へ、列車の選択で運転の画面へ移行。
+	行路の一覧の上の検索欄で、列車番号からの逆引き（部分一致。全角・小文字も可）。結果の選択で運転の画面へ直行。
 	WebCTC との照合（自車の特定・折り返しの自動切り替え）はルート側（M5）。
 -->
 <script lang="ts">
@@ -26,6 +27,16 @@
 	});
 	const work = $derived(works.find((w) => w.name === opened) ?? null);
 
+	let query = $state('');
+	const norm = (s: string) => s.normalize('NFKC').toUpperCase().trim();
+	const hits = $derived.by(() => {
+		const q = norm(query);
+		if (!q) return [];
+		return works
+			.flatMap((w) => w.trains.filter((t) => norm(t.trainNo).includes(q)).map((t) => ({ w, t })))
+			.sort((a, b) => a.t.trainNo.localeCompare(b.t.trainNo, 'ja', { numeric: true }));
+	});
+
 	const time = (sec: number | null) => (sec === null ? '' : formatClockParts(sec).hm);
 	const span = (w: WorkSummary) => `${w.trains[0].origin} 〜 ${w.trains.at(-1)!.destination}`;
 </script>
@@ -41,8 +52,24 @@
 		{/if}
 	</header>
 
+	{#if !work}
+		<input class="search" type="search" bind:value={query} placeholder="列車番号で検索" aria-label="列車番号で検索" autocomplete="off" />
+	{/if}
+
 	<ul class="list">
-		{#if work}
+		{#if !work && query.trim()}
+			{#each hits as { w, t } (t.key)}
+				{@const here = current?.work === w.name && current.train === t.key}
+				<li>
+					<button type="button" class="row" class:here aria-current={here} onclick={() => onpick(w, t.key)}>
+						<span class="name">{t.trainNo}　<small>{w.name}</small></span>
+						<span class="sub">{time(t.departure)} 発　{t.origin} 〜 {t.destination}</span>
+					</button>
+				</li>
+			{:else}
+				<li><p class="empty">該当の列車なし</p></li>
+			{/each}
+		{:else if work}
 			{#each work.trains as t (t.key)}
 				{@const here = current?.work === work.name && current.train === t.key}
 				<li>
@@ -99,6 +126,31 @@
 	.cancel {
 		margin-left: auto;
 	}
+	.search {
+		margin: 0 24px 16px;
+		height: 56px;
+		padding: 0 20px;
+		box-sizing: border-box;
+		border: 3px solid transparent;
+		border-radius: 12px;
+		background: var(--color-surface-1);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 20px;
+	}
+	.search::placeholder {
+		color: var(--color-text-secondary);
+	}
+	.search:focus {
+		outline: none;
+		border-color: var(--color-blue);
+	}
+	.empty {
+		margin: 8px 0 0;
+		text-box: trim-both cap alphabetic;
+		font-size: 17px;
+		color: var(--color-text-secondary);
+	}
 	.list {
 		flex: 1;
 		min-height: 0;
@@ -133,6 +185,10 @@
 	.name {
 		font-size: 24px;
 		font-weight: 600;
+	}
+	.name small {
+		font-size: 18px;
+		color: var(--color-text-secondary);
 	}
 	.sub {
 		margin-top: 12px;
