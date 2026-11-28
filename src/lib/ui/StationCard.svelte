@@ -109,6 +109,7 @@
 	.focused .name {
 		font-size: min(44px, var(--fit));
 		white-space: normal;
+		text-wrap: balance;
 		line-height: 1.1;
 		font-weight: 700;
 		color: var(--color-text);

@@ -15,6 +15,8 @@
 		ontapnotice,
 		ontrain,
 		onlivetoggle,
+		autoOn = false,
+		onautotoggle,
 		onclose
 	}: {
 		kind: MenuKind | null;
@@ -27,6 +29,9 @@
 		ontrain?: () => void;
 		/** WebCTC の使用の切り替え。なければ非表示 */
 		onlivetoggle?: () => void;
+		autoOn?: boolean;
+		/** 停車・発車の自動記録の切り替え。なければ非表示 */
+		onautotoggle?: () => void;
 		onclose: () => void;
 	} = $props();
 
@@ -79,6 +84,14 @@
 						<button type="button" class="row" onclick={act(onlivetoggle)}>
 							<span class="main">WebCTC の使用　{liveOn ? '使用中' : '不使用'}</span>
 							<span class="sub">{liveOn ? '押下で不使用に切り替え（開発用の操作で位置を動かす場合）' : '押下で使用に切り替え'}</span>
+						</button>
+					</li>
+				{/if}
+				{#if onautotoggle}
+					<li>
+						<button type="button" class="row" onclick={act(onautotoggle)}>
+							<span class="main">停車・発車の自動記録　{autoOn ? '使用中' : '不使用'}</span>
+							<span class="sub">駅の近傍での停止で「停車」、動き出しで「発車」を記録（WebCTC の使用中のみ）。誤記録は「戻る」で取り消し</span>
 						</button>
 					</li>
 				{/if}

@@ -14,6 +14,7 @@ import type {
   StopTarget,
   StopTime,
   Timetable,
+  TripState,
 } from "./types.ts";
 
 /** 駅接近とみなす距離。仮の値。実機で調整 */
@@ -26,6 +27,10 @@ export const CLOCK_STALE_AFTER_MS = 10_000;
 export const POSITION_MAX_OFFSET_M: Meters = 60;
 /** 停車駅のキロ程を過ぎても、この距離まではフォーカス駅に保持（ホームの先での停止）。仮の値 */
 export const STOP_OVERRUN_M: Meters = 200;
+/** 速度がこの値未満で停止とみなす（WebCTC の画面の四捨五入で 0 km/h）。仮の値 */
+export const STOPPED_BELOW_KMH = 0.5;
+/** 停車の自動記録の範囲。フォーカス駅のキロ程からの距離（前後）。仮の値 */
+export const AUTO_ARRIVE_RANGE_M: Meters = 200;
 
 // ---------------------------------------------------------------------------
 // 表示用の整形
@@ -183,6 +188,23 @@ export function isApproaching(
 ): boolean {
   const d = distanceToFocus(tt, kilopost, actuals);
   return d !== null && d <= thresholdM;
+}
+
+/**
+ * 停車・発車の自動記録で発行する操作。速度の変化の瞬間のみ（走行 → 停止で「停車」、停止 → 走行で「発車」）。
+ * 「停車」は接近中、かつフォーカス駅の近傍（AUTO_ARRIVE_RANGE_M 以内）の場合のみ。
+ * 変化の瞬間に限る理由は、「戻る」での取り消し直後の再記録の防止。prevKmh が null（初回）なら発行なし。
+ */
+export function autoRunCommand(state: TripState, prevKmh: number | null, kmh: number): "arrive" | "depart" | null {
+  if (prevKmh === null) return null;
+  const was = prevKmh < STOPPED_BELOW_KMH;
+  const now = kmh < STOPPED_BELOW_KMH;
+  if (!was && now && state.phase === "approaching" && state.position.valid) {
+    const d = distanceToFocus(state.timetable, state.position.kilopost, state.actuals);
+    return d !== null && d <= AUTO_ARRIVE_RANGE_M ? "arrive" : null;
+  }
+  if (was && !now && state.phase === "stopped") return "depart";
+  return null;
 }
 
 /**

@@ -92,6 +92,8 @@
 |---|---|
 | `APPROACH_DISTANCE_M`（駅接近の距離） | 500 m |
 | `STOP_OVERRUN_M`（停車駅のキロ程を過ぎてもフォーカス駅に保持する距離） | 200 m |
+| `STOPPED_BELOW_KMH`（自動記録で停止とみなす速度） | 0.5 km/h |
+| `AUTO_ARRIVE_RANGE_M`（自動記録の停車の範囲。フォーカス駅のキロ程の前後） | 200 m |
 | `HAZARD_HYSTERESIS_M`（浸水域の境界の幅） | 20 m |
 | `CLOCK_STALE_AFTER_MS`（同期途絶の判定） | 10 秒 |
 | `POSITION_MAX_OFFSET_M`（駅を結んだ折れ線からの許容離隔。超過で測位不可） | 60 m |

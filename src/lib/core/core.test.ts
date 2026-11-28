@@ -17,6 +17,7 @@ import {
   formatStripTime,
   hasPendingChange,
   isApproaching,
+  autoRunCommand,
   nextHazardState,
   segmentSeconds,
   sectionSpeedRows,
@@ -107,6 +108,22 @@ test("停車中の駅は、駅のキロ程を過ぎてもフォーカス駅（�
   // 「停車」の押下前でも、STOP_OVERRUN_M までの行き過ぎは四日市に残留
   expect(tt.stops[focusIndex(tt, 14150)].id).toBe("yokkaichi");
   expect(tt.stops[focusIndex(tt, 14300)].id).not.toBe("yokkaichi");
+});
+
+test("停車・発車の自動記録は、駅の近傍での停止と、停車中の動き出しの瞬間のみ", () => {
+  const at = (kilopost: number, phase: TripState["phase"]): TripState => ({
+    ...initialState(),
+    phase,
+    position: { kilopost, accuracy: 5, updatedAtMs: 1, valid: true },
+  }); // 四日市は 14000 m
+  expect(autoRunCommand(at(13900, "approaching"), 30, 0)).toBe("arrive");
+  expect(autoRunCommand(at(14100, "approaching"), 5, 0)).toBe("arrive"); // 駅の先での停止
+  expect(autoRunCommand(at(13600, "approaching"), 30, 0)).toBeNull(); // 駅の手前 400 m（信号待ちなど）
+  expect(autoRunCommand(at(13900, "approaching"), 0, 0)).toBeNull(); // 停止の継続（「戻る」の後の再記録なし）
+  expect(autoRunCommand(at(13900, "approaching"), null, 0)).toBeNull(); // 初回
+  expect(autoRunCommand(at(14000, "stopped"), 0, 3)).toBe("depart");
+  expect(autoRunCommand(at(14000, "stopped"), 3, 5)).toBeNull(); // 走行の継続
+  expect(autoRunCommand(at(14000, "running"), 0, 3)).toBeNull();
 });
 
 test("駅接近の判定", () => {

@@ -3,11 +3,12 @@
 	ヘッダーの列車番号の押下で再選択。
 	WebCTC（LiveSource）から自車を特定し、位置と編成両数を送出。名前が行路の次の列車番号に変われば次の列車へ切り替え。
 	検索パラメータ live=off、または設定のダイアログで WebCTC を不使用（開発用の操作で位置を動かす場合）。
+	停車・発車の自動記録（既定は使用）は、WebCTC の速度の変化から autoRunCommand で判定し dispatch。
 -->
 <script lang="ts">
 	import { httpMasterSource, tripStateOf, type RouteMaster, type WorkSummary } from '#lib/adapters/master-source.ts';
 	import { anchorsFrom, decideLive, webctcLiveSource, type FormationSummary, type LiveStatus } from '#lib/adapters/webctc.ts';
-	import { kilopostFromPos, type KilopostAnchor } from '#lib/core/derive.ts';
+	import { autoRunCommand, correctedNowMs, kilopostFromPos, secondsOfDayAt, type KilopostAnchor } from '#lib/core/derive.ts';
 	import { TripStore } from '#lib/state/trip.svelte.ts';
 	import FormationDialog from '#lib/ui/FormationDialog.svelte';
 	import TripScreen from '#lib/ui/TripScreen.svelte';
@@ -25,6 +26,9 @@
 	let lock: string | null = null;
 	let liveStatus = $state.raw<LiveStatus | null>(null);
 	let choosing = $state(false);
+	let autoOn = $state(true);
+	/** 前回の速度(km/h)。停止・動き出しの瞬間の判定用。自車の不明時と列車の切り替え時は null */
+	let prevKmh: number | null = null;
 
 	$effect(() => {
 		httpMasterSource()
@@ -53,7 +57,10 @@
 		});
 	});
 
-	const lost = () => store?.updatePosition({ ...store.state.position, valid: false, updatedAtMs: Date.now() });
+	function lost() {
+		prevKmh = null;
+		store?.updatePosition({ ...store.state.position, valid: false, updatedAtMs: Date.now() });
+	}
 
 	function onList(list: FormationSummary[]) {
 		if (!route || !store || !current) return;
@@ -73,6 +80,9 @@
 		if (!k) return lost();
 		store.updatePosition({ kilopost: k.kilopost, accuracy: Math.round(k.offset), updatedAtMs: Date.now(), valid: true });
 		store.updateCarCount(d.formation.carCount);
+		const auto = autoOn ? autoRunCommand(store.state, prevKmh, d.formation.speedKmh) : null;
+		if (auto) store.dispatch({ type: auto, atSec: secondsOfDayAt(correctedNowMs(store.state.clock, Date.now())) });
+		prevKmh = d.formation.speedKmh;
 	}
 
 	/** keepLock: 折り返しで同じ編成のまま次の列車へ移行する場合 */
@@ -92,6 +102,7 @@
 		);
 		next.updatePosition(next.state.position); // 接近と浸水域を初期位置から決定
 		if (!keepLock) lock = null;
+		prevKmh = null;
 		store = next;
 		current = { work: work.name, train: key };
 		picking = false;
@@ -137,7 +148,7 @@
 {:else if picking || !store}
 	<WorkPicker works={route.works} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
 {:else}
-	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} />
+	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} {autoOn} onautotoggle={() => (autoOn = !autoOn)} />
 	<FormationDialog
 		trainNo={store.state.train.trainNo}
 		candidates={choosing && liveStatus?.kind === 'ambiguous' ? liveStatus.candidates : []}

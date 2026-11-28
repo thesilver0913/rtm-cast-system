@@ -31,6 +31,7 @@ const car = (formation: number, name: string, extra: Partial<WebctcTrain> = {}):
   name,
   isControlCar: false,
   driver: null,
+  speed: 0,
   pos: { x: 0, y: 0, z: 0 },
   ...extra,
 });
@@ -38,17 +39,17 @@ const car = (formation: number, name: string, extra: Partial<WebctcTrain> = {}):
 test("編成ごとの集約。位置は運転士の乗る車両、いなければ制御車", () => {
   const list = summarizeFormations([
     car(1, "0309", { isControlCar: true, pos: { x: 1, y: 0, z: 1 } }),
-    car(1, "0309", { driver: "katsuragi", pos: { x: 2, y: 0, z: 2 } }),
+    car(1, "0309", { driver: "katsuragi", speed: -0.5, pos: { x: 2, y: 0, z: 2 } }),
     car(2, "no_name", { isControlCar: true, pos: { x: 9, y: 0, z: 9 } }),
     car(2, "no_name"),
   ]);
   expect(list).toEqual([
-    { formationId: "1", name: "0309", carCount: 2, driver: "katsuragi", pos: { x: 2, z: 2 } },
-    { formationId: "2", name: "", carCount: 2, driver: "", pos: { x: 9, z: 9 } },
+    { formationId: "1", name: "0309", carCount: 2, driver: "katsuragi", pos: { x: 2, z: 2 }, speedKmh: 36 },
+    { formationId: "2", name: "", carCount: 2, driver: "", pos: { x: 9, z: 9 }, speedKmh: 0 },
   ]);
 });
 
-const f = (formationId: string, name: string): FormationSummary => ({ formationId, name, carCount: 2, driver: "", pos: { x: 0, z: 0 } });
+const f = (formationId: string, name: string): FormationSummary => ({ formationId, name, carCount: 2, driver: "", pos: { x: 0, z: 0 }, speedKmh: 0 });
 
 test("自車の特定: 名前で 1 つなら追跡開始、複数なら選択、なければ列車なし", () => {
   const s = { lock: null, trainNo: "0309", nextTrainNo: "0314" };

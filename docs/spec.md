@@ -28,6 +28,7 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 「停車」ボタン | 押下で着時刻の実績を記録し、ボタンは「発車」に切り替え |
 | 「発車」ボタン | 押下で発時刻の実績を記録し、走行中へ復帰 |
 | 「戻る」ボタン | 直前の実績記録の取り消し |
+| 停車・発車の自動記録 | 設定のダイアログで切り替え、既定は使用。WebCTC の使用中のみ動作。接近中にフォーカス駅の近傍（前後 200 m）で速度 0 になった瞬間に「停車」、停車中に動き出した瞬間に「発車」を記録（時刻はその時点の補正後の時刻）。手動のボタンと「戻る」も併用可。判定は速度の変化の瞬間のみのため、「戻る」で取り消した記録は再記録なし |
 | 行先バーの「欠け」 | 仕様どおり。時刻表ストリップが行先バーの下に潜り込む形 |
 | 浸水域タグ | 平常時は灰色。浸水域への進入時だけハイライト・着色 |
 | 「場」の記号 | 場内信号機 |
@@ -42,6 +43,8 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 測位が使えないとき | 現在位置の矢印を灰色にし「測位不可」を表示。フォーカス駅は直前の値を保持 | 誤った位置の表示を防ぐため |
 | 浸水域のデータ | 自前のマスタ（キロ程の区間）。Waypoint の Geofence での代用は将来 | WebCTC からの取得可否が未確認のため |
 | 駅接近の距離 | 500 m | 仮の値。実機で調整（`APPROACH_DISTANCE_M`） |
+| 自動記録の停止の判定 | 0.5 km/h 未満 | WebCTC の画面の四捨五入で 0 km/h（`STOPPED_BELOW_KMH`） |
+| 自動記録の停車の範囲 | フォーカス駅のキロ程の前後 200 m | 仮の値。駅手前の信号待ちの除外のため（`AUTO_ARRIVE_RANGE_M`） |
 | 浸水域の境界の幅 | 20 m | 仮の値（`HAZARD_HYSTERESIS_M`） |
 | 同期途絶の判定 | 10 秒 | 仮の値（`CLOCK_STALE_AFTER_MS`） |
 | 停車ボタンが有効な状態 | 停車駅への接近中のみ | 駅の外での誤記録を防ぐため |
@@ -116,9 +119,9 @@ stateDiagram-v2
   state "走行フェーズ" as run {
     [*] --> stopped: 列車の選択（始発駅に停車中。着の実績は空）
     running --> approaching: approach（駅に接近）
-    approaching --> stopped: arrive（停車ボタン）/ 着の実績を記録
+    approaching --> stopped: arrive（停車ボタン、または自動記録）/ 着の実績を記録
     stopped --> approaching: undo（戻る）/ 着の実績を消去（始発駅では無効）
-    stopped --> running: depart（発車ボタン）/ 発の実績を記録
+    stopped --> running: depart（発車ボタン、または自動記録）/ 発の実績を記録
     running --> stopped: undo（戻る）/ 発の実績のみ消去
   }
 ```
@@ -201,7 +204,7 @@ stateDiagram-v2
 | 行路の選択（`WorkPicker`） | `MasterSource` の行路の一覧（行路名、始発〜終着、本数）と列車の一覧（列車番号、発時刻、始発〜終着）、運転中の行路と列車。列車の選択でルートが新しい `TripStore` を生成 | 起動時、列車番号のタップ時 |
 | ヘッダー（`HeaderBar`） | `train`。列車番号の押下で行路の選択へ戻る（`ontrain`）。区間速度（`sectionSpeedRows`：`master.speedLimits` の区間、`master.stations` の略称、`position`） | 位置更新時 |
 | 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId`。タップ時は `TripScreen` が `selectNotice` を dispatch し、未受領なら確認ダイアログを表示。選択中のカードの再タップで `selectNotice(null)` | push 受信時、タップ時 |
-| ヘッダーのアイコン（`HeaderBar` の通知・設定・状態）と `MenuDialog` | 開いているダイアログ（`TripScreen` の画面だけの一時状態）。通知は `notices`（`sortNotices`）の一覧で、項目の押下は通告カードのタップと同じ処理（`selectNotice` の dispatch、未受領なら受領の確認ダイアログ）。設定は行路・列車の再選択（`ontrain`）と WebCTC の使用の切り替え（ルートの `liveOn`。`?live=off` と同じ）。状態は WebCTC（ルートが作る文言）、測位（`position.valid`・`accuracy`）、時計（`clockSourceAt`） | 押下時 |
+| ヘッダーのアイコン（`HeaderBar` の通知・設定・状態）と `MenuDialog` | 開いているダイアログ（`TripScreen` の画面だけの一時状態）。通知は `notices`（`sortNotices`）の一覧で、項目の押下は通告カードのタップと同じ処理（`selectNotice` の dispatch、未受領なら受領の確認ダイアログ）。設定は行路・列車の再選択（`ontrain`）と WebCTC の使用の切り替え（ルートの `liveOn`。`?live=off` と同じ）、停車・発車の自動記録の切り替え（ルートの `autoOn`。判定は `autoRunCommand`、dispatch はルート）。状態は WebCTC（ルートが作る文言）、測位（`position.valid`・`accuracy`）、時計（`clockSourceAt`） | 押下時 |
 | 受領の確認ダイアログ（`AckDialog`） | 確認中の通告（`TripScreen` の画面だけの一時状態。未受領時のみ表示）。「受領」で `ackNotice` を dispatch。「閉じる」・Esc では選択を維持 | タップ時、受領時 |
 | 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
 | 浸水域タグ（`ContextBar`） | `hazard`（`applyPosition` が `position` と `master.hazardZones` から更新） | 位置更新時 |

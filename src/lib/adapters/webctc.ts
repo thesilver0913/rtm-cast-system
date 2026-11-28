@@ -14,6 +14,8 @@ export interface WebctcTrain {
   name: string;
   isControlCar: boolean;
   driver: string | null;
+  /** × 72 で km/h（docs/webctc-api.md）。後退で負の可能性 */
+  speed: number;
   pos: { x: number; y: number; z: number };
 }
 
@@ -32,6 +34,8 @@ export interface FormationSummary {
   /** 搭乗者（Minecraft ID）。不在なら空 */
   driver: string;
   pos: { x: number; z: number };
+  /** 速度(km/h)。向きは問わず絶対値 */
+  speedKmh: number;
 }
 
 /**
@@ -63,6 +67,7 @@ export function summarizeFormations(trains: WebctcTrain[]): FormationSummary[] {
       carCount: cars.length,
       driver: cars.find((c) => c.driver)?.driver ?? "",
       pos: { x: lead.pos.x, z: lead.pos.z },
+      speedKmh: Math.abs(lead.speed ?? 0) * 72,
     };
   });
 }

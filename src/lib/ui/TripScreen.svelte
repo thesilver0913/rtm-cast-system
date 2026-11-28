@@ -18,6 +18,7 @@
 	// ontrain: ヘッダーの列車番号のタップ（行路・列車の再選択）
 	// liveMessage: WebCTC との照合の問題（列車なし・食い違いなど）。押下で onlive
 	// liveText・liveOn・onlivetoggle: 状態と設定のダイアログでの WebCTC の表示と切り替え
+	// autoOn・onautotoggle: 設定のダイアログでの停車・発車の自動記録の切り替え
 	let {
 		store,
 		ontrain,
@@ -25,7 +26,9 @@
 		onlive,
 		liveText = '不使用',
 		liveOn = false,
-		onlivetoggle
+		onlivetoggle,
+		autoOn = false,
+		onautotoggle
 	}: {
 		store: TripStore;
 		ontrain?: () => void;
@@ -34,6 +37,8 @@
 		liveText?: string;
 		liveOn?: boolean;
 		onlivetoggle?: () => void;
+		autoOn?: boolean;
+		onautotoggle?: () => void;
 	} = $props();
 
 	// 開発時とデモ版のみ、コンソールから位置や時計を送出して再描画を確認可能に
@@ -104,6 +109,8 @@
 	ontapnotice={tapNotice}
 	{ontrain}
 	{onlivetoggle}
+	{autoOn}
+	{onautotoggle}
 	onclose={() => (menu = null)}
 />
 {#if import.meta.env.DEV || import.meta.env.MODE === 'demo'}<DevPanel {store} />{/if}
