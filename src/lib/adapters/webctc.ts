@@ -51,6 +51,8 @@ export function anchorsFrom(stations: StationMaster[], waypoints: WebctcWaypoint
 
 /**
  * 車両を編成ごとに集約。位置は運転士の乗る車両、いなければ制御車、なければ先頭の車両。
+ * 列車番号も同じ優先順（運転士の車両 → 制御車 → その他）の、名前の付いた車両から取得。
+ * 名前は車両ごとのため、折り返しで反対側の車両に前の列車番号が残る場合への対処。
  * ponytail: 両端が制御車の編成では、進行方向の先頭とは限らない（誤差は編成の長さまで）。FormationData.direction の意味の判明後に先頭を選択
  */
 export function summarizeFormations(trains: WebctcTrain[]): FormationSummary[] {
@@ -61,9 +63,10 @@ export function summarizeFormations(trains: WebctcTrain[]): FormationSummary[] {
   }
   return [...groups].map(([formationId, cars]) => {
     const lead = cars.find((c) => c.driver) ?? cars.find((c) => c.isControlCar) ?? cars[0];
+    const named = cars.filter((c) => c.name && c.name !== "no_name");
     return {
       formationId,
-      name: cars.find((c) => c.name && c.name !== "no_name")?.name ?? "",
+      name: (named.find((c) => c.driver) ?? named.find((c) => c.isControlCar) ?? named[0])?.name ?? "",
       carCount: cars.length,
       driver: cars.find((c) => c.driver)?.driver ?? "",
       pos: { x: lead.pos.x, z: lead.pos.z },

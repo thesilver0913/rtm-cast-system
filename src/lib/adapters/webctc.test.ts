@@ -9,6 +9,13 @@ const read = (f: string) => readFileSync(new URL(`../../../static/master/${f}`, 
 const route = buildRouteMaster(Object.fromEntries(Object.entries(MASTER_FILES).map(([k, f]) => [k, read(f)])) as MasterTexts);
 const wp = (identifyName: string, displayName: string, x: number, z: number) => ({ identifyName, displayName, pos: { x, y: 0, z } });
 
+test("列車番号は運転士の車両、次に制御車の名前を優先（反対側の車両に前の列車番号が残る場合）", () => {
+  const [a] = summarizeFormations([car(1, "0368"), car(1, "no_name"), car(1, "7075", { isControlCar: true })]);
+  expect(a.name).toBe("7075");
+  const [b] = summarizeFormations([car(2, "7075", { isControlCar: true }), car(2, "7076", { driver: "katsuragi" })]);
+  expect(b.name).toBe("7076");
+});
+
 test("基準点: 表示名が駅名の WayPoint と、WayPoint 列で指定した識別名を使用し、キロ程を補完した駅は不使用", () => {
   const anchors = anchorsFrom(route.master.stations, [
     wp("Minatogawa-Sakuramiya", "湊川桜宮", -1630, -1428),

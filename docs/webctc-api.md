@@ -27,7 +27,7 @@
 
 | 画面の項目 | 取得元 | 確度 |
 |---|---|---|
-| 列車番号 | `TrainData.name`。ソースでは `resourceState.name` を返却。RTM の編成ごとの名前欄（未設定時は「no_name」）に相当すると推測。この欄に列車番号を入れる運用 | 確認済（WebCTC の Web 画面に name が表示。ユーザー確認） |
+| 列車番号 | `TrainData.name`。ソースでは `resourceState.name` を返却。RTM の編成ごとの名前欄（未設定時は「no_name」）に相当すると推測。この欄に列車番号を入れる運用。名前は車両ごとで、同じ編成に別々の名前が付く場合あり（実機で確認。制御車に 7075、反対側の車両に前の 0368）。編成の列車番号は運転士の車両 → 制御車 → その他の順で採用 | 確認済（WebCTC の Web 画面に name が表示。ユーザー確認） |
 | 編成両数（大きな数字） | `FormationData.entities.size`（`/api/formations/{id}`） | ソースで確認 |
 | 速度 | `TrainData.speed` × 72 が km/h。WebCTC 自身の画面（MapView）も `speed * 72` を四捨五入して「km/h」と表示（制御車の値、または編成の `speed`） | ソースで確認、画面の表示とも一致 |
 | 現在位置 | `TrainData.pos` はワールド座標。キロ程への変換は自前（下記） | 自前 |
