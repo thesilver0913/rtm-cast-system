@@ -1,9 +1,16 @@
 <script lang="ts">
 	import type { SectionSpeedRow } from '../core/derive.ts';
 	import type { Train } from '../core/types.ts';
+	import type { MenuKind } from './MenuDialog.svelte';
 
 	// ontrain: 列車番号のタップ（行路・列車の再選択）。なければ押下不可
-	let { train, speeds, ontrain }: { train: Train; speeds: SectionSpeedRow[]; ontrain?: () => void } = $props();
+	// onmenu: 右上のアイコン（通知・設定・状態）のタップ
+	let {
+		train,
+		speeds,
+		ontrain,
+		onmenu
+	}: { train: Train; speeds: SectionSpeedRow[]; ontrain?: () => void; onmenu: (kind: MenuKind) => void } = $props();
 </script>
 
 <header class="header">
@@ -25,23 +32,23 @@
 		</dl>
 	</div>
 
-	<!-- 通知・設定・状態。操作は後の段階で実装 -->
+	<!-- 通知・設定・状態。押下で MenuDialog -->
 	<div class="icons">
-		<svg viewBox="0 0 28 28" role="img" aria-label="通知">
+		<button type="button" aria-label="通告の一覧" onclick={() => onmenu('notices')}><svg viewBox="0 0 28 28" aria-hidden="true">
 			<path d="M8 19V12.5a6 6 0 0 1 12 0V19l2 2.5H6Z" />
 			<path d="M11.5 24a2.5 2.5 0 0 0 5 0" />
-		</svg>
-		<svg viewBox="0 0 28 28" role="img" aria-label="設定">
+		</svg></button>
+		<button type="button" aria-label="設定" onclick={() => onmenu('settings')}><svg viewBox="0 0 28 28" aria-hidden="true">
 			<circle cx="14" cy="14" r="10.5" stroke-width="3" stroke-dasharray="3.2 5.05" />
 			<circle cx="14" cy="14" r="8" />
 			<circle cx="14" cy="14" r="3" />
-		</svg>
-		<svg viewBox="0 0 28 28" role="img" aria-label="状態">
+		</svg></button>
+		<button type="button" aria-label="状態" onclick={() => onmenu('status')}><svg viewBox="0 0 28 28" aria-hidden="true">
 			<rect x="5" y="3" width="15" height="17" rx="4" />
 			<path d="M5 11h15M9 20l-2 4M16 20l1.5 3" />
 			<path d="M20.5 15.5l5 8.5h-10Z" />
 			<path d="M20.5 18.5v2.5M20.5 22.6v.1" />
-		</svg>
+		</svg></button>
 	</div>
 </header>
 
@@ -119,11 +126,22 @@
 	}
 	.icons {
 		position: absolute;
-		right: 20px;
+		right: 13px;
 		display: flex;
-		gap: 26px;
+		gap: 12px;
+	}
+	/* 押下の範囲は 44 px 四方（アイコンは 30 px） */
+	.icons button {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: none;
+		background: none;
 	}
 	svg {
+		display: block;
 		width: 30px;
 		height: 30px;
 		fill: none;

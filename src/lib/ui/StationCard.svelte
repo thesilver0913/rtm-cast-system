@@ -10,11 +10,17 @@
 	}: { stop: StopTime; focused: boolean; track?: DisplayedTrack; target?: string } = $props();
 
 	const POSITION: Record<StopPosition, string> = { all: '全車', front: '前寄', rear: '後寄' };
+	// フォーカス駅の駅名の文字の大きさ。駅名以外（停チップ・着線・菱形・間隔）の幅を除いた残りに、
+	// 駅名を最大 2 行で収める大きさ（上限 44 px）。1 行に収まる駅名は 1 行のまま
+	// ponytail: 字幅は全角 1em・半角 0.6em の概算
+	const em = (t: string) => [...t].reduce((n, c) => n + (c.charCodeAt(0) < 0x80 ? 0.6 : 1), 0);
+	const others = $derived(56 + 14 + (track ? em(track.track) * 40 + 12 + 14 : 0) + (target ? 96 + 14 : 0));
+	const nameFit = $derived(`calc((100cqw - ${others}px) / ${Math.max(Math.ceil(em(stop.station) / 2), 1)})`);
 	const arrival = $derived(stop.arrival === null ? null : formatClockParts(stop.arrival));
 </script>
 
 <article class="card" class:focused aria-current={focused ? 'location' : undefined}>
-	<span class="name">{stop.station}</span>
+	<span class="name" style:--fit={nameFit}>{stop.station}</span>
 	{#if stop.kind === 'stop'}
 		<span class="chip">停</span>
 	{/if}
@@ -76,7 +82,8 @@
 		font-weight: 700;
 	}
 	.card.focused {
-		grid-template-columns: 1fr auto auto auto;
+		container-type: inline-size;
+		grid-template-columns: minmax(0, 1fr) auto auto auto;
 		grid-template-rows: auto auto;
 		column-gap: 14px;
 		height: 200px;
@@ -86,7 +93,9 @@
 		background: var(--color-surface-1);
 	}
 	.focused .name {
-		font-size: 44px;
+		font-size: min(44px, var(--fit));
+		white-space: normal;
+		line-height: 1.1;
 		font-weight: 700;
 		color: var(--color-text);
 	}

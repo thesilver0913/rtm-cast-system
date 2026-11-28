@@ -2,7 +2,7 @@
 	本番の入口。起動時にマスタを取得し（MasterSource）、行路と列車の選択後に運転の画面へ移行（spec 3.1）。
 	ヘッダーの列車番号の押下で再選択。
 	WebCTC（LiveSource）から自車を特定し、位置と編成両数を送出。名前が行路の次の列車番号に変われば次の列車へ切り替え。
-	検索パラメータ live=off で WebCTC を不使用（開発用の操作で位置を動かす場合）。
+	検索パラメータ live=off、または設定のダイアログで WebCTC を不使用（開発用の操作で位置を動かす場合）。
 -->
 <script lang="ts">
 	import { httpMasterSource, tripStateOf, type RouteMaster, type WorkSummary } from '#lib/adapters/master-source.ts';
@@ -19,7 +19,7 @@
 	let current = $state<{ work: string; train: string } | null>(null);
 	let picking = $state(true);
 
-	const liveOn = new URLSearchParams(globalThis.location?.search).get('live') !== 'off';
+	let liveOn = $state(new URLSearchParams(globalThis.location?.search).get('live') !== 'off');
 	const live = webctcLiveSource();
 	let anchors: KilopostAnchor[] = [];
 	let lock: string | null = null;
@@ -31,12 +31,17 @@
 			.load()
 			.then((r) => {
 				route = r;
-				if (!liveOn) return;
-				live.waypoints().then(
-					(w) => (anchors = anchorsFrom(r.master.stations, w)),
-					(e) => (liveStatus = { kind: 'error', message: String(e) })
-				);
 			}, (e) => (failure = e instanceof Error ? e.message : String(e)));
+	});
+
+	// WayPoint（キロ程の基準点）は WebCTC の使用時に一度だけ取得
+	$effect(() => {
+		const r = route;
+		if (!liveOn || !r || anchors.length) return;
+		live.waypoints().then(
+			(w) => (anchors = anchorsFrom(r.master.stations, w)),
+			(e) => (liveStatus = { kind: 'error', message: String(e) })
+		);
 	});
 
 	// 運転の画面の表示中のみ WebCTC を監視
@@ -108,6 +113,17 @@
 		}
 	});
 
+	// 状態のダイアログの WebCTC の行
+	const liveText = $derived(
+		!liveOn ? '不使用' : (liveMessage ?? (liveStatus?.kind === 'ok' ? '自車を追跡中' : '確認中'))
+	);
+
+	function toggleLive() {
+		liveOn = !liveOn;
+		liveStatus = null;
+		lock = null;
+	}
+
 	function onlive() {
 		if (liveStatus?.kind === 'ambiguous') choosing = true;
 		else if (liveStatus?.kind === 'notFound' || liveStatus?.kind === 'mismatch') picking = true;
@@ -121,7 +137,7 @@
 {:else if picking || !store}
 	<WorkPicker works={route.works} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
 {:else}
-	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} />
+	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} />
 	<FormationDialog
 		trainNo={store.state.train.trainNo}
 		candidates={choosing && liveStatus?.kind === 'ambiguous' ? liveStatus.candidates : []}

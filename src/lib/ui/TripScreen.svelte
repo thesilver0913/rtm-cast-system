@@ -8,6 +8,7 @@
 	import ContextBar from './ContextBar.svelte';
 	import DevPanel from './DevPanel.svelte';
 	import HeaderBar from './HeaderBar.svelte';
+	import MenuDialog, { type MenuKind } from './MenuDialog.svelte';
 	import NoticeStrip from './NoticeStrip.svelte';
 	import PerspectiveLane from './PerspectiveLane.svelte';
 	import RouteDiagram from './RouteDiagram.svelte';
@@ -16,12 +17,24 @@
 
 	// ontrain: ヘッダーの列車番号のタップ（行路・列車の再選択）
 	// liveMessage: WebCTC との照合の問題（列車なし・食い違いなど）。押下で onlive
+	// liveText・liveOn・onlivetoggle: 状態と設定のダイアログでの WebCTC の表示と切り替え
 	let {
 		store,
 		ontrain,
 		liveMessage = null,
-		onlive
-	}: { store: TripStore; ontrain?: () => void; liveMessage?: string | null; onlive?: () => void } = $props();
+		onlive,
+		liveText = '不使用',
+		liveOn = false,
+		onlivetoggle
+	}: {
+		store: TripStore;
+		ontrain?: () => void;
+		liveMessage?: string | null;
+		onlive?: () => void;
+		liveText?: string;
+		liveOn?: boolean;
+		onlivetoggle?: () => void;
+	} = $props();
 
 	// 開発時とデモ版のみ、コンソールから位置や時計を送出して再描画を確認可能に
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
@@ -37,6 +50,9 @@
 
 	// 確認ダイアログを表示中の通告（画面だけの一時状態）。閉じても選択は維持（spec.md 1 章）
 	let askingId = $state<string | null>(null);
+	// 開いているヘッダーのダイアログ（画面だけの一時状態）
+	let menu = $state<MenuKind | null>(null);
+
 	const asking = $derived(trip.notices.find((n) => n.id === askingId && n.status === 'unacked') ?? null);
 
 	// タップで選択し、未受領なら確認ダイアログも表示。選択中のカードの再タップで選択解除
@@ -51,7 +67,7 @@
 </script>
 
 <main class="screen">
-	<HeaderBar train={trip.train} {speeds} {ontrain} />
+	<HeaderBar train={trip.train} {speeds} {ontrain} onmenu={(k) => (menu = k)} />
 	<NoticeStrip notices={trip.notices} selectedNoticeId={trip.selectedNoticeId} ontap={tapNotice} />
 	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} />
 	<div class="area">
@@ -80,6 +96,16 @@
 	onack={() => asking && store.dispatch({ type: 'ackNotice', id: asking.id })}
 	onclose={() => (askingId = null)}
 />
+<MenuDialog
+	kind={menu}
+	{trip}
+	{liveText}
+	{liveOn}
+	ontapnotice={tapNotice}
+	{ontrain}
+	{onlivetoggle}
+	onclose={() => (menu = null)}
+/>
 {#if import.meta.env.DEV || import.meta.env.MODE === 'demo'}<DevPanel {store} />{/if}
 
 <style>
@@ -93,7 +119,8 @@
 		flex: 1;
 		min-height: 0;
 		display: grid;
-		grid-template-columns: 205px 1fr 78px;
+		/* 中央の列は中身で広げない（長い駅名で画面幅を超えないため） */
+		grid-template-columns: 205px minmax(0, 1fr) 78px;
 		grid-template-rows: 1fr 92px;
 	}
 	.strip {

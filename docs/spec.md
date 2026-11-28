@@ -70,7 +70,7 @@ Screen（iPad 縦、黒背景）
 ├─ HeaderBar
 │   ├─ TrainIdentity［列車番号｜車両形式｜編成両数（大数字）］
 │   ├─ SectionSpeedLimits［区間×制限速度の行（現在位置から 2 区間）］
-│   └─ ActionIcons［通知｜設定｜状態］
+│   └─ ActionIcons［通知｜設定｜状態］（ボタン。押下で MenuDialog）
 ├─ NoticeStrip（横スクロール。先頭が大きいカード）
 │   └─ NoticeCard［未受領バッジ｜通告番号｜種別｜本文］
 ├─ ContextBar［アイコン｜行先｜浸水域タグ｜キロ程］
@@ -92,7 +92,7 @@ Screen（iPad 縦、黒背景）
 | 部品 | 状態 |
 |---|---|
 | StationRow | 停車（青枠）/ 通過（灰色、着は `--`）/ 通過済み（灰色） |
-| StationCard | 非フォーカス（灰面）/ フォーカス（黒面、青の太枠、拡大） |
+| StationCard | 非フォーカス（灰面）/ フォーカス（黒面、青の太枠、拡大）。フォーカス駅の駅名は 44 px を上限に、長い駅名は最大 2 行へ折り返して縮小（カードの幅を超えないため） |
 | NoticeCard | 未受領（赤バッジ）/ 送信中 / 受領済 / 選択中（ハイライト） |
 | 浸水域タグ | 平常（灰）/ 浸水域内（着色） |
 | 時計 | サーバー同期 / 端末時計（印付き） |
@@ -201,6 +201,7 @@ stateDiagram-v2
 | 行路の選択（`WorkPicker`） | `MasterSource` の行路の一覧（行路名、始発〜終着、本数）と列車の一覧（列車番号、発時刻、始発〜終着）、運転中の行路と列車。列車の選択でルートが新しい `TripStore` を生成 | 起動時、列車番号のタップ時 |
 | ヘッダー（`HeaderBar`） | `train`。列車番号の押下で行路の選択へ戻る（`ontrain`）。区間速度（`sectionSpeedRows`：`master.speedLimits` の区間、`master.stations` の略称、`position`） | 位置更新時 |
 | 通告カード（`NoticeStrip`/`NoticeCard`） | `notices`（`sortNotices`）、`selectedNoticeId`。タップ時は `TripScreen` が `selectNotice` を dispatch し、未受領なら確認ダイアログを表示。選択中のカードの再タップで `selectNotice(null)` | push 受信時、タップ時 |
+| ヘッダーのアイコン（`HeaderBar` の通知・設定・状態）と `MenuDialog` | 開いているダイアログ（`TripScreen` の画面だけの一時状態）。通知は `notices`（`sortNotices`）の一覧で、項目の押下は通告カードのタップと同じ処理（`selectNotice` の dispatch、未受領なら受領の確認ダイアログ）。設定は行路・列車の再選択（`ontrain`）と WebCTC の使用の切り替え（ルートの `liveOn`。`?live=off` と同じ）。状態は WebCTC（ルートが作る文言）、測位（`position.valid`・`accuracy`）、時計（`clockSourceAt`） | 押下時 |
 | 受領の確認ダイアログ（`AckDialog`） | 確認中の通告（`TripScreen` の画面だけの一時状態。未受領時のみ表示）。「受領」で `ackNotice` を dispatch。「閉じる」・Esc では選択を維持 | タップ時、受領時 |
 | 行先・キロ程（`ContextBar`） | `train.destination`、`position` | 位置更新時 |
 | 浸水域タグ（`ContextBar`） | `hazard`（`applyPosition` が `position` と `master.hazardZones` から更新） | 位置更新時 |
