@@ -100,6 +100,15 @@ test("フォーカス駅は現在位置より先の最初の停車駅（通過�
   expect(focusIndex(tt, 40000)).toBe(-1); // 終着の通過後
 });
 
+test("停車中の駅は、駅のキロ程を過ぎてもフォーカス駅（発車まで次の駅へ移さない）", () => {
+  const tt = sample.timetable; // 四日市は 14000 m
+  const staying = [{ stationId: "yokkaichi", arrival: 49295, departure: null }];
+  expect(tt.stops[focusIndex(tt, 14500, staying)].id).toBe("yokkaichi");
+  // 「停車」の押下前でも、STOP_OVERRUN_M までの行き過ぎは四日市に残留
+  expect(tt.stops[focusIndex(tt, 14150)].id).toBe("yokkaichi");
+  expect(tt.stops[focusIndex(tt, 14300)].id).not.toBe("yokkaichi");
+});
+
 test("駅接近の判定", () => {
   const tt = sample.timetable;
   expect(distanceToFocus(tt, 13232)).toBe(768);

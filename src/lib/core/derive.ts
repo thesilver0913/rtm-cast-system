@@ -24,6 +24,8 @@ export const HAZARD_HYSTERESIS_M: Meters = 20;
 export const CLOCK_STALE_AFTER_MS = 10_000;
 /** 列車の座標が、駅を結んだ折れ線からこれ以上の離隔で測位不可（別の線路にいる場合など）。仮の値 */
 export const POSITION_MAX_OFFSET_M: Meters = 60;
+/** 停車駅のキロ程を過ぎても、この距離まではフォーカス駅に保持（ホームの先での停止）。仮の値 */
+export const STOP_OVERRUN_M: Meters = 200;
 
 // ---------------------------------------------------------------------------
 // 表示用の整形
@@ -145,14 +147,23 @@ export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
 // ---------------------------------------------------------------------------
 
 /**
- * フォーカス駅（次の停車駅）の添字。現在キロ程より進行方向にある最初の停車駅。
+ * フォーカス駅（次の停車駅）の添字。
+ * 停車中（着の記録あり・発の未記録）の駅は、位置によらずフォーカス駅。発車まで次の駅へ移さないため。
+ * それ以外は、現在キロ程より進行方向にある最初の停車駅。ただし STOP_OVERRUN_M までの行き過ぎは駅に残留扱い
+ * （「停車」の押下前に、駅のキロ程の先で停止した場合）。
  * 発の実績がある駅（発車済み）は除外。停止位置が駅のキロ程の手前でも、発車した駅への逆戻りを防ぐため。
  * 該当なし（終着を過ぎた等）は -1。
  */
 export function focusIndex(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): number {
+  const last = actuals[actuals.length - 1];
+  if (last && last.departure === null) {
+    const i = tt.stops.findIndex((s) => s.id === last.stationId);
+    if (i >= 0) return i;
+  }
   const departed = new Set(actuals.filter((a) => a.departure !== null).map((a) => a.stationId));
   return tt.stops.findIndex(
-    (s) => s.kind === "stop" && !departed.has(s.id) && (s.kilopost - kilopost) * tt.kilopostDirection >= 0,
+    (s) =>
+      s.kind === "stop" && !departed.has(s.id) && (s.kilopost - kilopost) * tt.kilopostDirection >= -STOP_OVERRUN_M,
   );
 }
 
