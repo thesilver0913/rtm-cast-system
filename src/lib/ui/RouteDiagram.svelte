@@ -19,16 +19,27 @@
 	};
 
 	// 駅の範囲の角丸長方形（実機の観察）。範囲のマスタがないため、キロ程の前後 STATION_HALF_LENGTH_M
+	// 枠は切り詰めず、略図の上下の端で切る（駅上でも駅名の字の間隔を維持。現在位置の記号は枠の上に描画）
 	// ponytail: 橋の記号（従来の分岐記号と推定）は橋のマスタがないため非表示。マスタの用意時に追加
 	const stations = $derived(
 		trip.timetable.stops
-			.map((s) => {
-				const near = Math.max((s.kilopost - pos) * dir - STATION_HALF_LENGTH_M, 0);
-				const far = Math.min((s.kilopost - pos) * dir + STATION_HALF_LENGTH_M, RANGE_M);
-				return { s, top: y(pos + far * dir), bottom: y(pos + near * dir), show: far > near };
-			})
-			.filter((r) => r.show)
+			.map((s) => ({
+				s,
+				top: y(s.kilopost + STATION_HALF_LENGTH_M * dir),
+				bottom: y(s.kilopost - STATION_HALF_LENGTH_M * dir)
+			}))
+			.filter((r) => r.bottom > 0 && r.top < height)
 	);
+	// 駅名は 1 字ずつ配置し、枠の長さいっぱいに等間隔で分散（字の形は変形しない）
+	const NAME_FS = 17;
+	const NAME_PAD = 8;
+	const nameChars = (name: string, top: number, bottom: number) => {
+		const chars = [...name];
+		const span = bottom - top - NAME_PAD * 2 - NAME_FS;
+		const step = chars.length > 1 ? span / (chars.length - 1) : 0;
+		const first = chars.length > 1 ? top + NAME_PAD + NAME_FS / 2 : (top + bottom) / 2;
+		return chars.map((c, i) => ({ c, y: first + step * i }));
+	};
 	const homes = $derived(trip.master.signals.filter((s) => s.kind === 'home' && visible(s.kilopost)));
 </script>
 
@@ -39,9 +50,11 @@
 		{#each stations as { s, top, bottom } (s.id)}
 			<g aria-label="{s.station}駅">
 				<rect class="station" x="26" y={top} width="26" height={bottom - top} rx="8" />
-				<!-- 枠に収まらない駅名（範囲の端で枠が短い場合）は非表示 -->
-				{#if bottom - top >= [...s.station].length * 15 + 8}
-					<text class="station-name" x="39" y={(top + bottom) / 2}>{s.station}</text>
+				<!-- 枠に収まらない駅名は非表示（駅の範囲の設定が短い場合） -->
+				{#if bottom - top >= [...s.station].length * NAME_FS + NAME_PAD * 2}
+					{#each nameChars(s.station, top, bottom) as { c, y: cy }, i (i)}
+						<text class="station-name" x="39" y={cy} font-size={NAME_FS}>{c}</text>
+					{/each}
 				{/if}
 			</g>
 		{/each}
@@ -86,9 +99,7 @@
 	}
 	.station-name {
 		fill: var(--color-text);
-		font-size: 14px;
 		font-weight: 700;
-		writing-mode: vertical-rl;
 		text-anchor: middle;
 		dominant-baseline: central;
 	}
