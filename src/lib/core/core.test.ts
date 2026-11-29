@@ -6,8 +6,10 @@ import {
   clockSourceAt,
   CLOCK_STALE_AFTER_MS,
   displayedTrack,
-  distanceToFocus,
+  departureStatus,
+  distanceToNextStop,
   focusIndex,
+  nextStopIndex,
   formatClockHMS,
   kilopostFromPos,
   secondsOfDayAt,
@@ -94,11 +96,24 @@ test("参考画像の時刻（四日市の発 .46 30）の、時刻の逆転と�
 
 // --- フォーカス駅 -------------------------------------------------------------
 
-test("フォーカス駅は現在位置より先の最初の停車駅（通過駅は除外）", () => {
+test("フォーカス駅は通過駅を含む先の最初の駅、次の停車駅は通過駅を除外", () => {
   const tt = sample.timetable;
   expect(tt.stops[focusIndex(tt, 13232)].id).toBe("yokkaichi");
-  expect(tt.stops[focusIndex(tt, 5000)].id).toBe("yokkaichi"); // 富田浜(通過)の手前でも四日市
+  expect(tt.stops[focusIndex(tt, 5000)].id).toBe("tomidahama"); // 富田浜(通過)の手前
+  expect(tt.stops[focusIndex(tt, 8250)].id).toBe("yokkaichi"); // 通過駅はキロ程の通過で次へ
+  expect(tt.stops[nextStopIndex(tt, 5000)].id).toBe("yokkaichi");
   expect(focusIndex(tt, 40000)).toBe(-1); // 終着の通過後
+});
+
+test("発車の秒読み・定刻・遅延の文言", () => {
+  expect(departureStatus(57345, 57335)).toBe("発車時刻まであと10秒");
+  expect(departureStatus(57345, 57285)).toBe("発車時刻まであと60秒");
+  expect(departureStatus(57345, 57284)).toBeNull(); // 1 分より前は秒読みなし
+  expect(departureStatus(57345, 57345)).toBe("定刻");
+  expect(departureStatus(57345, 57359)).toBe("定刻");
+  expect(departureStatus(57345, 57361)).toBe("15秒延");
+  expect(departureStatus(57345, 57424)).toBe("1分15秒延");
+  expect(departureStatus(86410, 5)).toBe("発車時刻まであと5秒"); // 24 時超の時刻表と 0 時からの秒
 });
 
 test("停車中の駅は、駅のキロ程を過ぎてもフォーカス駅（発車まで次の駅へ移さない）", () => {
@@ -128,7 +143,7 @@ test("停車・発車の自動記録は、駅の近傍での停止と、停車�
 
 test("駅接近の判定", () => {
   const tt = sample.timetable;
-  expect(distanceToFocus(tt, 13232)).toBe(768);
+  expect(distanceToNextStop(tt, 13232)).toBe(768);
   expect(isApproaching(tt, 13232)).toBe(false);
   expect(isApproaching(tt, 13600)).toBe(true);
 });

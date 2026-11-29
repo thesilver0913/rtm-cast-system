@@ -1,9 +1,14 @@
 <script lang="ts">
-	import { displayedTrack, stopTargetLabel, upcomingSpeedLimit } from '../core/derive.ts';
-	import type { TripState } from '../core/types.ts';
+	import { fly } from 'svelte/transition';
+	import { departureStatus, displayedTrack, stopTargetLabel, upcomingSpeedLimit } from '../core/derive.ts';
+	import type { SecondsOfDay, TripState } from '../core/types.ts';
 	import StationCard from './StationCard.svelte';
 
-	let { trip, focus }: { trip: TripState; focus: number } = $props();
+	// nowSec: 補正後の現在時刻（0 時からの秒）。停車中の発車の秒読みに使用
+	let { trip, focus, nowSec }: { trip: TripState; focus: number; nowSec: SecondsOfDay } = $props();
+
+	// 駅の送りの遷移（上から 1 枚分の移動）。動きを減らす設定では無効
+	const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 	/** フォーカス駅の先に配列する駅の数 */
 	const AHEAD = 2;
@@ -18,7 +23,8 @@
 
 <div class="lane">
 	<div class="road" aria-hidden="true"></div>
-	<div class="cards">
+	{#key focus}
+	<div class="cards" in:fly={{ y: -134, duration: reduced ? 0 : 400 }}>
 		{#each ahead as stop (stop.id)}
 			<StationCard {stop} focused={false} />
 			<!-- 道の切れ目（参考画面の、カードの間の黒い帯） -->
@@ -26,13 +32,15 @@
 		{/each}
 		{#if focus >= 0}
 			{@const stop = stops[focus]}
-			{@const track = displayedTrack(stop, trip.notices, trip.selectedNoticeId)}
+			{@const track = stop.kind === 'stop' ? displayedTrack(stop, trip.notices, trip.selectedNoticeId) : undefined}
+			{@const stopped = trip.phase === 'stopped'}
 			<StationCard
 				{stop}
 				focused
-				stopped={trip.phase === 'stopped'}
+				{stopped}
 				{track}
-				target={stopTargetLabel(stop, track.track, trip.train.formation.carCount, trip.master.stopTargets)}
+				target={track && stopTargetLabel(stop, track.track, trip.train.formation.carCount, trip.master.stopTargets)}
+				status={stopped && stop.departure !== null ? (departureStatus(stop.departure, nowSec) ?? undefined) : undefined}
 			/>
 		{/if}
 		<div class="limit-row">
@@ -41,6 +49,7 @@
 			{/if}
 		</div>
 	</div>
+	{/key}
 </div>
 
 <style>

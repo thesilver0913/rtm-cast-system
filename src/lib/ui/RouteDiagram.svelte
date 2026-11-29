@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { STATION_HALF_LENGTH_M } from '../core/derive.ts';
 	import type { Meters, TripState } from '../core/types.ts';
 
 	let { trip }: { trip: TripState } = $props();
@@ -17,8 +18,17 @@
 		return d >= 0 && d <= RANGE_M;
 	};
 
-	// ponytail: 分岐のマスタがないため、停車駅のキロ程に分岐記号を描画
-	const branches = $derived(trip.timetable.stops.filter((s) => s.kind === 'stop' && visible(s.kilopost)));
+	// 駅の範囲の角丸長方形（実機の観察）。範囲のマスタがないため、キロ程の前後 STATION_HALF_LENGTH_M
+	// ponytail: 橋の記号（従来の分岐記号と推定）は橋のマスタがないため非表示。マスタの用意時に追加
+	const stations = $derived(
+		trip.timetable.stops
+			.map((s) => {
+				const near = Math.max((s.kilopost - pos) * dir - STATION_HALF_LENGTH_M, 0);
+				const far = Math.min((s.kilopost - pos) * dir + STATION_HALF_LENGTH_M, RANGE_M);
+				return { s, top: y(pos + far * dir), bottom: y(pos + near * dir), show: far > near };
+			})
+			.filter((r) => r.show)
+	);
 	const homes = $derived(trip.master.signals.filter((s) => s.kind === 'home' && visible(s.kilopost)));
 </script>
 
@@ -26,13 +36,17 @@
 	<svg width="100%" height={height} aria-label="線路の略図">
 		<line class="rail" x1="50%" y1="0" x2="50%" y2={height} />
 		<line class="rail-ties" x1="50%" y1="0" x2="50%" y2={height} />
-		{#each branches as b (b.id)}
-			<g transform="translate(39 {y(b.kilopost)})" aria-label="{b.station}の分岐">
-				<path class="branch" d="M-20-11Q-8 0-20 11M-8 0H8M20-11Q8 0 20 11" />
+		{#each stations as { s, top, bottom } (s.id)}
+			<g aria-label="{s.station}駅">
+				<rect class="station" x="26" y={top} width="26" height={bottom - top} rx="8" />
+				<!-- 枠に収まらない駅名（範囲の端で枠が短い場合）は非表示 -->
+				{#if bottom - top >= [...s.station].length * 15 + 8}
+					<text class="station-name" x="39" y={(top + bottom) / 2}>{s.station}</text>
+				{/if}
 			</g>
 		{/each}
 		{#each homes as s (s.stationId + s.kilopost)}
-			<g transform="translate(28 {y(s.kilopost)})" aria-label="場内信号機">
+			<g transform="translate(13 {y(s.kilopost)})" aria-label="場内信号機">
 				<circle class="signal" cx="0" cy="-14" r="8" />
 				<line class="signal" x1="0" y1="-6" x2="0" y2="6" />
 				<text class="signal-label" x="0" y="26">場</text>
@@ -65,7 +79,19 @@
 		stroke-width: 2.5;
 		stroke-dasharray: 11 20;
 	}
-	.branch,
+		.station {
+		fill: var(--color-bg);
+		stroke: var(--color-text);
+		stroke-width: 2;
+	}
+	.station-name {
+		fill: var(--color-text);
+		font-size: 14px;
+		font-weight: 700;
+		writing-mode: vertical-rl;
+		text-anchor: middle;
+		dominant-baseline: central;
+	}
 	.signal {
 		fill: none;
 		stroke: var(--color-text);

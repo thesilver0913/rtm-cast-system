@@ -2,7 +2,7 @@
 // 画面は TripState の読み取りのみ、操作は Command として reduceTrip へ。
 // 状態遷移の図は docs/spec.md の「状態遷移」。
 
-import { focusIndex, isApproaching, nextHazardState } from "./derive.ts";
+import { isApproaching, nextStopIndex, nextHazardState } from "./derive.ts";
 import type { Actual, ClockState, Command, Notice, NoticeStatus, Position, TripState } from "./types.ts";
 
 /** 状態不変のコマンドは、元の state をそのまま返却（同一参照） */
@@ -14,7 +14,7 @@ export function reduceTrip(state: TripState, cmd: Command): TripState {
     case "arrive": {
       // 「停車」は停車駅接近中のみ有効。フォーカス駅の着実績を記録。
       if (state.phase !== "approaching") return state;
-      const i = focusIndex(state.timetable, state.position.kilopost, state.actuals);
+      const i = nextStopIndex(state.timetable, state.position.kilopost, state.actuals);
       if (i < 0) return state;
       const stationId = state.timetable.stops[i].id;
       const actual: Actual = { stationId, arrival: cmd.atSec, departure: null };

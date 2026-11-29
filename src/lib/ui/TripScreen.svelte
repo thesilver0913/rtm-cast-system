@@ -1,6 +1,6 @@
 <!-- 運転支援の画面全体。TripStore を受理し、部品を配置。データの入口（サンプル・実マスタ）はルート側で決定 -->
 <script lang="ts">
-	import { focusIndex, sectionSpeedRows } from '../core/derive.ts';
+	import { correctedNowMs, focusIndex, secondsOfDayAt, sectionSpeedRows } from '../core/derive.ts';
 	import type { Notice } from '../core/types.ts';
 	import type { TripStore } from '../state/trip.svelte.ts';
 	import AckDialog from './AckDialog.svelte';
@@ -49,6 +49,13 @@
 
 	const trip = $derived(store.state);
 	const focus = $derived(focusIndex(trip.timetable, trip.position.kilopost, trip.actuals));
+	// 補正後の現在時刻（停車中の発車の秒読み）。端末の時刻は画面側で計時（コアは時刻を引数で受理）
+	let now = $state(Date.now());
+	$effect(() => {
+		const id = setInterval(() => (now = Date.now()), 250);
+		return () => clearInterval(id);
+	});
+	const nowSec = $derived(secondsOfDayAt(correctedNowMs(trip.clock, now)));
 	const speeds = $derived(
 		sectionSpeedRows(trip.timetable, trip.master.speedLimits, trip.master.stations, trip.position.kilopost)
 	);
@@ -78,7 +85,7 @@
 	<div class="area">
 		<div class="strip"><TimetableStrip timetable={trip.timetable} {focus} /></div>
 		<div class="lane">
-			<PerspectiveLane {trip} {focus} />
+			<PerspectiveLane {trip} {focus} {nowSec} />
 			{#if liveMessage}
 				<button type="button" class="live" onclick={onlive}>{liveMessage}</button>
 			{/if}

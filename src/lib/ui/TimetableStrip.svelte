@@ -9,10 +9,13 @@
 	const order = $derived(stops.map((_, i) => i).reverse());
 	const time = (s: SecondsOfDay | null) => (s === null ? null : formatStripTime(s));
 
-	// 進行方向が上。フォーカス駅の一つ手前の駅（直下の行）まで表示
+	// 進行方向が上。フォーカス駅の一つ手前の駅（直下の行）まで表示。駅の送りは滑らかに（動きを減らす設定では即時）
 	let rows: HTMLElement[] = $state([]);
+	let first = true;
 	$effect(() => {
-		rows[Math.max(focus - 1, 0)]?.scrollIntoView({ block: 'end' });
+		const smooth = !first && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+		rows[Math.max(focus - 1, 0)]?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' });
+		first = false;
 	});
 </script>
 

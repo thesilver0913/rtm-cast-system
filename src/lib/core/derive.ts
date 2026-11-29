@@ -29,8 +29,14 @@ export const POSITION_MAX_OFFSET_M: Meters = 60;
 export const STOP_OVERRUN_M: Meters = 200;
 /** 速度がこの値未満で停止とみなす（WebCTC の画面の四捨五入で 0 km/h）。仮の値 */
 export const STOPPED_BELOW_KMH = 0.5;
-/** 停車の自動記録の範囲。フォーカス駅のキロ程からの距離（前後）。仮の値 */
+/** 停車の自動記録の範囲。次の停車駅のキロ程からの距離（前後）。仮の値 */
 export const AUTO_ARRIVE_RANGE_M: Meters = 200;
+/** 発車の定刻の幅。発時刻からこの秒数未満は「定刻」、以後は遅延。実機の観察 */
+export const ON_TIME_WINDOW_SEC = 15;
+/** 発車の秒読みの開始。発時刻のこの秒数前から。実機の観察 */
+export const COUNTDOWN_FROM_SEC = 60;
+/** 略図の駅の範囲。駅のキロ程の前後の距離（駅の範囲のマスタがないため）。仮の値 */
+export const STATION_HALF_LENGTH_M: Meters = 100;
 
 // ---------------------------------------------------------------------------
 // 表示用の整形
@@ -152,31 +158,56 @@ export function validateTimetable(stops: StopTime[]): TimetableIssue[] {
 // ---------------------------------------------------------------------------
 
 /**
- * フォーカス駅（次の停車駅）の添字。
- * 停車中（着の記録あり・発の未記録）の駅は、位置によらずフォーカス駅。発車まで次の駅へ移さないため。
- * それ以外は、現在キロ程より進行方向にある最初の停車駅。ただし STOP_OVERRUN_M までの行き過ぎは駅に残留扱い
- * （「停車」の押下前に、駅のキロ程の先で停止した場合）。
+ * 次の駅の添字。passIncluded が false なら停車駅のみ（停車・接近の判定用）、true なら通過駅も含む（表示用）。
+ * 停車中（着の記録あり・発の未記録）の駅は、位置によらず該当。発車まで次の駅へ移さないため。
+ * それ以外は、現在キロ程より進行方向にある最初の駅。停車駅は STOP_OVERRUN_M までの行き過ぎを駅に残留扱い
+ * （「停車」の押下前に、駅のキロ程の先で停止した場合）。通過駅はキロ程の通過で次へ。
  * 発の実績がある駅（発車済み）は除外。停止位置が駅のキロ程の手前でも、発車した駅への逆戻りを防ぐため。
  * 該当なし（終着を過ぎた等）は -1。
  */
-export function focusIndex(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): number {
+function nextIndex(tt: Timetable, kilopost: Meters, actuals: Actual[], passIncluded: boolean): number {
   const last = actuals[actuals.length - 1];
   if (last && last.departure === null) {
     const i = tt.stops.findIndex((s) => s.id === last.stationId);
     if (i >= 0) return i;
   }
   const departed = new Set(actuals.filter((a) => a.departure !== null).map((a) => a.stationId));
-  return tt.stops.findIndex(
-    (s) =>
-      s.kind === "stop" && !departed.has(s.id) && (s.kilopost - kilopost) * tt.kilopostDirection >= -STOP_OVERRUN_M,
-  );
+  return tt.stops.findIndex((s) => {
+    if (departed.has(s.id) || (s.kind === "pass" && !passIncluded)) return false;
+    return (s.kilopost - kilopost) * tt.kilopostDirection >= (s.kind === "stop" ? -STOP_OVERRUN_M : 0);
+  });
 }
 
-/** フォーカス駅までの残り距離(m)。フォーカス駅がなければ null */
-export function distanceToFocus(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): Meters | null {
-  const i = focusIndex(tt, kilopost, actuals);
+/** フォーカス駅（画面の拡大カード・ストリップの位置）の添字。通過駅も含む（実機の観察） */
+export function focusIndex(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): number {
+  return nextIndex(tt, kilopost, actuals, true);
+}
+
+/** 次の停車駅の添字。「停車」の記録先と駅接近の判定に使用 */
+export function nextStopIndex(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): number {
+  return nextIndex(tt, kilopost, actuals, false);
+}
+
+/** 次の停車駅までの残り距離(m)。なければ null */
+export function distanceToNextStop(tt: Timetable, kilopost: Meters, actuals: Actual[] = []): Meters | null {
+  const i = nextStopIndex(tt, kilopost, actuals);
   if (i < 0) return null;
   return Math.abs(tt.stops[i].kilopost - kilopost);
+}
+
+/**
+ * 停車中のフォーカス駅のカードの補助の文言（実機の観察）。発時刻の COUNTDOWN_FROM_SEC 前から秒読み（それより前は null）、
+ * 発時刻から ON_TIME_WINDOW_SEC 未満は「定刻」、以後は 5 秒刻みの遅延。
+ * 時刻は 0 時からの秒（24 時超の時刻表とも比較可能なよう、差を ±12 時間に正規化）。
+ * ponytail: 1 分以上の遅延の書式は実機で未確認。「N分M秒」で仮置き
+ */
+export function departureStatus(departure: SecondsOfDay, nowSec: SecondsOfDay): string | null {
+  const diff = ((((nowSec - departure) % 86400) + 86400 + 43200) % 86400) - 43200;
+  const ms = (sec: number) => (sec < 60 ? `${sec}秒` : `${Math.floor(sec / 60)}分${sec % 60 ? `${sec % 60}秒` : ""}`);
+  if (diff < -COUNTDOWN_FROM_SEC) return null;
+  if (diff < 0) return `発車時刻まであと${-diff}秒`;
+  if (diff < ON_TIME_WINDOW_SEC) return "定刻";
+  return `${ms(Math.floor(diff / 5) * 5)}延`;
 }
 
 /** 駅接近の判定 */
@@ -186,13 +217,13 @@ export function isApproaching(
   actuals: Actual[] = [],
   thresholdM = APPROACH_DISTANCE_M,
 ): boolean {
-  const d = distanceToFocus(tt, kilopost, actuals);
+  const d = distanceToNextStop(tt, kilopost, actuals);
   return d !== null && d <= thresholdM;
 }
 
 /**
  * 停車・発車の自動記録で発行する操作。速度の変化の瞬間のみ（走行 → 停止で「停車」、停止 → 走行で「発車」）。
- * 「停車」は接近中、かつフォーカス駅の近傍（AUTO_ARRIVE_RANGE_M 以内）の場合のみ。
+ * 「停車」は接近中、かつ次の停車駅の近傍（AUTO_ARRIVE_RANGE_M 以内）の場合のみ。
  * 変化の瞬間に限る理由は、「戻る」での取り消し直後の再記録の防止。prevKmh が null（初回）なら発行なし。
  */
 export function autoRunCommand(state: TripState, prevKmh: number | null, kmh: number): "arrive" | "depart" | null {
@@ -200,7 +231,7 @@ export function autoRunCommand(state: TripState, prevKmh: number | null, kmh: nu
   const was = prevKmh < STOPPED_BELOW_KMH;
   const now = kmh < STOPPED_BELOW_KMH;
   if (!was && now && state.phase === "approaching" && state.position.valid) {
-    const d = distanceToFocus(state.timetable, state.position.kilopost, state.actuals);
+    const d = distanceToNextStop(state.timetable, state.position.kilopost, state.actuals);
     return d !== null && d <= AUTO_ARRIVE_RANGE_M ? "arrive" : null;
   }
   if (was && !now && state.phase === "stopped") return "depart";

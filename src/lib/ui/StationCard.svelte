@@ -7,14 +7,17 @@
 		focused,
 		track,
 		target,
-		stopped = false
+		stopped = false,
+		status
 	}: {
 		stop: StopTime;
 		focused: boolean;
 		track?: DisplayedTrack;
 		target?: string;
-		/** 停車中。発時刻があれば着時刻に代えて表示 */
+		/** 停車中。停チップ・着線・菱形・停止位置を隠し、発時刻を駅名の横へ（実機の観察） */
 		stopped?: boolean;
+		/** 停車中の補助の文言（発車の秒読み・定刻・遅延。departureStatus） */
+		status?: string;
 	} = $props();
 
 	const POSITION: Record<StopPosition, string> = { all: '全車', front: '前寄', rear: '後寄' };
@@ -22,10 +25,15 @@
 	// 駅名を最大 2 行で収める大きさ（上限 44 px）。1 行に収まる駅名は 1 行のまま
 	// ponytail: 字幅は全角 1em・半角 0.6em の概算
 	const em = (t: string) => [...t].reduce((n, c) => n + (c.charCodeAt(0) < 0x80 ? 0.6 : 1), 0);
-	const others = $derived(56 + 14 + (track ? em(track.track) * 40 + 12 + 14 : 0) + (target ? 96 + 14 : 0));
+	// 停車中は駅名の横が時刻のみ（ponytail: 時刻の幅は 36px の数字 4 字と小さい文字の概算）
+	const others = $derived(
+		stopped ? 14 + 220 : 56 + 14 + (track ? em(track.track) * 40 + 12 + 14 : 0) + (target ? 96 + 14 : 0)
+	);
 	const nameFit = $derived(`calc((100cqw - ${others}px) / ${Math.max(Math.ceil(em(stop.station) / 2), 1)})`);
 	const time = $derived(
-		stopped && stop.departure !== null
+		stop.kind === 'pass' && stop.departure !== null
+			? { ...formatClockParts(stop.departure), label: '通' }
+			: stopped && stop.departure !== null
 			? { ...formatClockParts(stop.departure), label: '発' }
 			: stop.arrival === null
 				? null
@@ -33,13 +41,32 @@
 	);
 </script>
 
-<article class="card" class:focused aria-current={focused ? 'location' : undefined}>
+<article
+	class="card"
+	class:focused
+	class:pass={stop.kind === 'pass'}
+	class:stopped={focused && stopped}
+	aria-current={focused ? 'location' : undefined}
+>
 	<span class="name" style:--fit={nameFit}>{stop.station}</span>
-	{#if stop.kind === 'stop'}
+	{#if focused && stopped}
+		{#if time}
+			<span class="arrival">{time.hm}<small>{time.sec}</small><small>{time.label}</small></span>
+		{/if}
+		{#if status}
+			<span class="status">{status}</span>
+		{/if}
+	{:else if stop.kind === 'stop'}
 		<span class="chip">停</span>
+	{:else}
+		<svg class="chip pass" viewBox="0 0 36 36" role="img" aria-label="通過">
+			<path d="M18 27V10M11 16l7-7 7 7" />
+		</svg>
 	{/if}
-	{#if focused && track}
-		<span class="track" class:highlighted={track.highlighted}>{track.track}</span>
+	{#if focused && !stopped}
+		{#if track}
+			<span class="track" class:highlighted={track.highlighted}>{track.track}</span>
+		{/if}
 		{#if target}
 			<!-- 編成両数ごとの停止位置目標（番線ではない） -->
 			<svg class="target" viewBox="0 0 100 100" role="img" aria-label="停止位置目標 {target}">
@@ -77,7 +104,8 @@
 	.name,
 	.chip,
 	.track,
-	.arrival {
+	.arrival,
+	.status {
 		text-box: trim-both cap alphabetic;
 	}
 	.name {
@@ -95,16 +123,57 @@
 		font-size: 28px;
 		font-weight: 700;
 	}
+	/* 通過（灰色の座布団に上向きの矢印） */
+	.chip.pass {
+		box-sizing: border-box;
+		height: 36px;
+		padding: 0;
+		background: var(--color-gray);
+	}
+	.chip.pass path {
+		fill: none;
+		stroke: var(--color-text);
+		stroke-width: 3.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
 	.card.focused {
 		container-type: inline-size;
 		grid-template-columns: minmax(0, 1fr) auto auto auto;
 		grid-template-rows: auto auto;
 		column-gap: 14px;
-		height: 200px;
+		row-gap: 18px;
+		height: auto;
+		min-height: 200px;
 		margin: 0;
 		padding: 18px 24px;
 		border: 4px solid var(--color-blue);
 		background: var(--color-surface-1);
+		animation: glow 2.4s ease-in-out infinite;
+	}
+	/* フォーカスの駅カードの定期的な発光（実機の観察） */
+	@keyframes glow {
+		50% {
+			box-shadow: 0 0 28px 2px color-mix(in srgb, var(--color-blue) 70%, transparent);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.card.focused {
+			animation: none;
+		}
+	}
+	/* 通過駅のフォーカスは灰色の枠、発光なし（実機の観察） */
+	.card.focused.pass {
+		border-color: var(--color-gray);
+		animation: none;
+	}
+	/* 停車中は駅名の横に発時刻、下段に秒読み */
+	.card.focused.stopped {
+		grid-template-columns: auto 1fr;
+		align-content: center;
+	}
+	.stopped .arrival {
+		grid-column: auto;
 	}
 	.focused .name {
 		font-size: min(44px, var(--fit));
@@ -118,6 +187,15 @@
 		width: 56px;
 		padding: 14px 0;
 		font-size: 44px;
+	}
+	.focused .chip.pass {
+		height: 56px;
+		padding: 0;
+	}
+	.status {
+		grid-column: 1 / -1;
+		font-size: 22px;
+		font-weight: 600;
 	}
 	.track {
 		padding: 10px 6px;
