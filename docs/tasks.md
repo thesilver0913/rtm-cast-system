@@ -84,6 +84,7 @@
 - サーバー側の構成（決定）: Minecraft サーバーのマシンで Node のプロセスを 1 つ稼働させ、画面の静的ファイルの配信、WebCTC への中継（`/api/...` をそのまま 8080 へ）、M6 の通告と実績を兼務。HTTPS は Cloudflare Tunnel（cloudflared）で付与。稼働させるものは Node と cloudflared の 2 つ。Node の構成を SvelteKit の adapter-node にするか、静的ビルド + Hono にするかは M6 で決定。
 - Service Worker でマスタと画面をキャッシュし、オフライン起動を可能に。現在の precache（20 件・約 250 KB）には `/master/` の JSON と CSV が含まれない（拡張子が対象外）。マスタは差し替えるため、ネットワーク優先の実行時キャッシュが適当。フォント（Noto Sans JP の woff2、文字の範囲ごとに 124 ファイル・約 5.6 MB）は現在 precache に含まれず、オフラインでは代替の書体になる。使用した範囲のみを実行時にキャッシュするなどの方針を決定。
 - 時計の同期（サーバー優先、途絶で端末時計）。
+- 実際（2026-11-30）: Node のプロセスは静的ビルド + Node 標準の `node:http`（`server/index.ts`。adapter-node・Hono は不採用で依存なし）。通告の保管は JSON のファイル。手順書は `docs/server-setup.md`（Cloudflare Tunnel・systemd の例を含む）。デモ版の Workers の無料枠の超過（1 日 13 万件）を受け、定期取得は画面の非表示中に停止（`pollWhileVisible`）。デモ版の公開は停止中（`wrangler.jsonc` の `workers_dev: false`）。
 - サーバー導入の手順書 `docs/server-setup.md` の完成。前提（Minecraft サーバーのマシン、WebCTC のポート）、Node と cloudflared の導入と常駐、Cloudflare Tunnel の設定、マスタの差し替え、更新の手順、運転士への配布（URL と QR コード、iPad の「ホーム画面に追加」）、障害時の対処（接続不可・測位不可・時計の印）。
 - 完了の条件: 機内モード相当での起動と、キャッシュしたマスタでの画面の表示。ライブデータの取得不可時の表示（測位不可、時計の印）。手順書のみで、別のマシンへの一からの導入が可能。
 

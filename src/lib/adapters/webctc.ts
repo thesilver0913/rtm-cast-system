@@ -6,6 +6,7 @@
 
 import { kilopostFromPos, type KilopostAnchor } from "../core/derive.ts";
 import type { Signal, StationMaster } from "../core/types.ts";
+import { pollWhileVisible } from "./poll.ts";
 
 /** WebCTC の型のうち使用する部分 */
 export interface WebctcTrain {
@@ -169,20 +170,17 @@ export function webctcLiveSource(base = "/api", intervalMs = POLL_INTERVAL_MS): 
     signals: () => get<WebctcSignal[]>("/signals"),
     watch(onList, onError) {
       let stopped = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const tick = async () => {
+      const stop = pollWhileVisible(async () => {
         try {
           const trains = await get<WebctcTrain[]>("/trains");
           if (!stopped) onList(summarizeFormations(trains));
         } catch (e) {
           if (!stopped) onError(e instanceof Error ? e.message : String(e));
         }
-        if (!stopped) timer = setTimeout(tick, intervalMs);
-      };
-      tick();
+      }, intervalMs);
       return () => {
         stopped = true;
-        clearTimeout(timer);
+        stop();
       };
     },
   };

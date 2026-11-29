@@ -2,11 +2,14 @@
 
 Minecraft 1.7.10 の Real Train Mod と WebCTC を使う、運転士向けの運転支援タブレット（iPad 縦、PWA）です。
 
-現在、M0〜M4 が完了し、M5（WebCTC との接続）は実機での走行確認を残す段階です。
+M0〜M6b（画面・WebCTC との接続・通告）は実装と実機での確認が済んでいます。
+
+自前のサーバーでの運用（配信・WebCTC の中継・通告の保管）は [docs/server-setup.md](docs/server-setup.md) の手順で導入できます（`npm run build` と `npm start`）。
 
 - 仕様: [docs/spec.md](docs/spec.md)
 - データ一覧と入手元: [docs/data-sources.md](docs/data-sources.md)
 - 実装タスク: [docs/tasks.md](docs/tasks.md)
+- サーバーの導入: [docs/server-setup.md](docs/server-setup.md)
 - Claude Code 向けの案内: [CLAUDE.md](CLAUDE.md)
 
 開発（Node 22.18 以上）:

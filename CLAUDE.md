@@ -27,6 +27,8 @@ src/lib/adapters/webctc.ts  LiveSource（WebCTC の列車・WayPoint。自車の
 src/lib/adapters/notice-source.ts  NoticeSource（通告の受け渡し。運転台の購読と受領の未送信キュー、指令の操作）
 src/lib/core/notice-hub.ts  通告の保管の規則（入力の検査・作成・受領・取り消し）
 worker/demo.ts   デモ版の Worker（WebCTC の中継、通告の保管の Durable Object）
+server/index.ts  自前のサーバー用の配信（Node 標準のみ。静的ファイル・WebCTC の中継・通告の保管の JSON。手順は docs/server-setup.md）
+src/lib/adapters/poll.ts  定期取得の共通処理（画面の非表示中は停止）
 src/lib/adapters/dia-json/  ダイヤの JSON の 1 列車を Timetable へ変換
 src/lib/adapters/oud2/  .oud2 の読み取りと変換（時刻表には不使用。oud2 のダイヤの試用のために保持）
 src/lib/state/   TripStore（runes で TripState を保持し、dispatch を受理）
@@ -45,6 +47,7 @@ docs/            仕様・データ一覧・タスク・画像資料
 - 型チェック: `npm run check`
 - 開発サーバー: `npm run dev`（`.claude/launch.json` の `dev`）。WebCTC への接続には `.env.local` に `WEBCTC_URL` を記入します（`/api` を中継。例は `.env.example`。URL はリポジトリに載せません）
 - ビルド: `npm run build`（adapter-static で `build/` へ。Service Worker と manifest も出力）
+- 自前のサーバー: `npm run build` のあと `npm start`（設定は `server/.env`。例は `server/.env.example`。手順は `docs/server-setup.md`）
 - デモ版: `npm run deploy:demo`（Cloudflare Workers。DevPanel を常時表示。手順は `docs/demo.md`）
 
 ## 遵守事項

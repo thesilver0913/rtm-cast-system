@@ -239,8 +239,8 @@ stateDiagram-v2
 | 次へ・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)`。「次へ」の押下で、停車中は `depart`、それ以外は `arrive`（`atSec` は押下時の補正後の時刻、`secondsOfDayAt`）・`undo` を dispatch | 状態遷移時 |
 | WebCTC の状態の帯（`TripScreen` の `liveMessage`） | ルートが `decideLive` の結果から作る文言（列車なし、食い違い「WebCTC: 7003 / 行路: 7001」、同一番号の複数、接続不可）。押下時、食い違い・列車なしは行路の選択、複数は自車の選択を表示 | 1 秒ごと |
 | 自車の選択（`FormationDialog`） | 同じ列車番号の編成の候補（運転士、両数、編成 ID）。選択でルートがその編成を追跡 | 候補の複数化時 |
-| 通告の受信（ルート `/`） | `NoticeSource` の自車の列車番号あてと区間の通告の一覧を `TripStore.updateNotices` へ（`applyServerNotices`：区間は自車の時刻表との重なりで絞り込み、受領の確定を優先、送信待ちは送信中、取り消しは除去）。送信中（`acking`）の通告は受領の送信（未送信キュー） | 3 秒ごと |
-| 指令の画面（`/dispatch`：`DispatchScreen`・`NoticeFormDialog`・`NoticeDetailDialog`） | ルートが `NoticeSource` から取得した通告の一覧（`TripState` とは別。指令の画面だけの状態）、宛先の候補（`LiveSource` の走行中の列車、`MasterSource` のダイヤの列車）、着変の駅の候補（宛先の列車の停車駅）、区間の駅の候補（ダイヤの全駅）、通告者の名簿（`MasterSource`）。作成・取り消しはルートがアダプタ経由で実施 | 3 秒ごと、操作時 |
+| 通告の受信（ルート `/`） | `NoticeSource` の自車の列車番号あてと区間の通告の一覧を `TripStore.updateNotices` へ（`applyServerNotices`：区間は自車の時刻表との重なりで絞り込み、受領の確定を優先、送信待ちは送信中、取り消しは除去）。送信中（`acking`）の通告は受領の送信（未送信キュー） | 3 秒ごと（画面の非表示中は停止。`pollWhileVisible`） |
+| 指令の画面（`/dispatch`：`DispatchScreen`・`NoticeFormDialog`・`NoticeDetailDialog`） | ルートが `NoticeSource` から取得した通告の一覧（`TripState` とは別。指令の画面だけの状態）、宛先の候補（`LiveSource` の走行中の列車、`MasterSource` のダイヤの列車）、着変の駅の候補（宛先の列車の停車駅）、区間の駅の候補（ダイヤの全駅）、通告者の名簿（`MasterSource`）。作成・取り消しはルートがアダプタ経由で実施 | 3 秒ごと（画面の非表示中は停止）、操作時 |
 | 開発用の操作（`DevPanel`。開発サーバーでのみ表示） | `position`・`clock`・`notices`。アダプタの代わりに `updatePosition`（キロ程のスライダー、測位の可否）、`updateClock`（同期・途絶）、`ackConfirmed`（受領の確定）を送出 | 操作時 |
 | スタフ（`StaffScreen`） | `timetable`（駅・停車/通過・着線・着発の時刻、駅間時分は `segmentSeconds`）、行路名と順番（ルートがマスタから作成）、`train.destination`・`train.formation`、区間の制限速度（`sectionSpeedRows`：`master.speedLimits`、`master.stations`、始発のキロ程）。表示の有無はルートの画面だけの状態（`staff`）。`ContextBar` のボタンの押下（`onstaff`）で表示、× で非表示 | 列車の選択時 |
 
@@ -252,7 +252,7 @@ stateDiagram-v2
 |---|---|---|
 | `MasterSource` | 時刻表・駅・速度制限などのマスタを `Timetable` と `Master` で返却。行路の一覧も返却 | 実装済み（`httpMasterSource`。`/master/` のダイヤの JSON と CSV） |
 | `LiveSource` | 列車の位置・編成・在線を返却（WebCTC） | 実装済み（`adapters/webctc.ts`。`/api/trains` を 1 秒ごとに取得、`/api/waypoints` を起動時に 1 回取得）。座標は駅の WayPoint を結んだ折れ線でキロ程へ変換（`kilopostFromPos`）。開発サーバーは `.env.local` の `WEBCTC_URL` へ `/api` を中継 |
-| `NoticeSource` | 通告の受信と受領の送信（運転台）、通告の一覧・作成・取り消し（指令） | デモ版で実装済み（`adapters/notice-source.ts`。保管はデモ版の Worker の Durable Object、`worker/demo.ts` の `/notices`）。運転台は自車の列車番号あてと全区間の通告を 3 秒ごとに取得し、受領は未送信キュー（`localStorage`）経由で送信の成功まで再送（冪等キーは通告 id と列車番号の組）。指令は合言葉（Worker の secret `DISPATCH_TOKEN`）。本番の置き場（WebCTC と同じマシン、Node + SQLite が第一候補）は M6 |
+| `NoticeSource` | 通告の受信と受領の送信（運転台）、通告の一覧・作成・取り消し（指令） | デモ版で実装済み（`adapters/notice-source.ts`。保管はデモ版の Worker の Durable Object、`worker/demo.ts` の `/notices`）。運転台は自車の列車番号あてと全区間の通告を 3 秒ごとに取得し、受領は未送信キュー（`localStorage`）経由で送信の成功まで再送（冪等キーは通告 id と列車番号の組）。指令は合言葉（Worker の secret `DISPATCH_TOKEN`）。自前のサーバーは `server/index.ts`（Node 標準、保管は JSON のファイル、合言葉は環境変数 `DISPATCH_TOKEN`。`docs/server-setup.md`）。WebCTC と通告の定期取得は、画面の非表示中は停止（Workers の無料枠の超過を受けて。2026-11-30 決定） |
 | `ClockSource` | サーバー時刻の取得 | 自前（WebCTC は時刻を返さない） |
 
 PWA の条件: HTTPS は必須です（WebCTC は SSL 非対応のため、cloudflared などのプロキシを使用）。WebCTC とオリジンが異なると CORS の問題が出るため、リバースプロキシによる同一オリジン化が安全です。

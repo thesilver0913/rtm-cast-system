@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { httpDispatchers, httpMasterSource, type RouteMaster } from '#lib/adapters/master-source.ts';
 	import { dispatchNoticeSource, NOTICE_POLL_MS, UnauthorizedError } from '#lib/adapters/notice-source.ts';
+	import { pollWhileVisible } from '#lib/adapters/poll.ts';
 	import { webctcLiveSource } from '#lib/adapters/webctc.ts';
 	import { targetText, type NoticeInput } from '#lib/core/notice-hub.ts';
 	import type { ServerNotice } from '#lib/core/types.ts';
@@ -59,9 +60,8 @@
 	}
 	$effect(() => {
 		if (!source) return;
-		refresh();
-		const id = setInterval(refresh, NOTICE_POLL_MS);
-		return () => clearInterval(id);
+		// 画面の非表示中は停止（pollWhileVisible）
+		return pollWhileVisible(refresh, NOTICE_POLL_MS);
 	});
 
 	// 宛先の候補（取得の失敗は候補なしで継続）

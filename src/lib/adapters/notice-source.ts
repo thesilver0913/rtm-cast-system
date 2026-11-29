@@ -2,10 +2,11 @@
 // 運転台: 自車あて（と全区間）の一覧の定期取得と、受領の送信。受領は未送信キュー（localStorage）を経由し、送信の成功まで再送。
 //   受領の送信は通告 id と列車番号で冪等（二重の送信も無害）なため、冪等キーは通告 id と列車番号の組。
 // 指令: 全件の取得・作成・取り消し（合言葉）。
-// ponytail: 配信は定期取得（3 秒）。WebSocket / SSE は本番のバックエンド（M6）で
+// ponytail: 配信は定期取得（3 秒。画面の非表示中は停止）。WebSocket / SSE は本番のバックエンド（M6）で
 
 import type { NoticeInput } from "../core/notice-hub.ts";
 import type { ServerNotice } from "../core/types.ts";
+import { pollWhileVisible } from "./poll.ts";
 
 export const NOTICE_POLL_MS = 3000;
 const QUEUE_KEY = "ackQueue";
@@ -38,8 +39,7 @@ export function driverNoticeSource(base = "/notices", intervalMs = NOTICE_POLL_M
   return {
     watch(trainNo, onList, onError) {
       let stopped = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const tick = async () => {
+      const stop = pollWhileVisible(async () => {
         try {
           await flush();
           const res = await fetch(`${base}?train=${encodeURIComponent(trainNo)}`);
@@ -51,12 +51,10 @@ export function driverNoticeSource(base = "/notices", intervalMs = NOTICE_POLL_M
         } catch (e) {
           if (!stopped) onError(e instanceof Error ? e.message : String(e));
         }
-        if (!stopped) timer = setTimeout(tick, intervalMs);
-      };
-      tick();
+      }, intervalMs);
       return () => {
         stopped = true;
-        clearTimeout(timer);
+        stop();
       };
     },
     ack(id, trainNo) {

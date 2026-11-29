@@ -18,3 +18,6 @@ Thumbs.db
 .dev.vars*
 !.dev.vars.example
 .wrangler/
+
+# 自前のサーバーの通告の保管（server/index.ts の DATA_FILE の既定）
+/storage/

@@ -28,5 +28,7 @@
 
 ## 注意
 
+- 2026-11-30 から公開を停止中（Workers の無料枠の超過）。再開は `wrangler.jsonc` の `workers_dev` を `true` に戻して `npx wrangler triggers deploy`。運転の画面 1 台で 1 日約 11 万件（WebCTC 毎秒・通告 3 秒ごと）のため、無料枠（1 日 10 万件）では常用不可。常用は自前のサーバー（`docs/server-setup.md`）。
+
 - URL を知る人は誰でも閲覧可能。WebCTC の読み取り（列車・WayPoint）も Worker 経由で可能。
 - 画面は Service Worker のキャッシュから表示。更新後の最初の表示は古い版のことがあり、新しい版の Service Worker が引き継いだ時点で自動で再読み込み（`+layout.svelte`）。この自動の再読み込みを含む版より前のキャッシュが残る端末では、2 回の再読み込み（またはタブを閉じて開き直し）が必要。
