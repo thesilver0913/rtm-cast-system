@@ -21,27 +21,29 @@
 	// 駅の範囲の角丸長方形（実機の観察）。範囲のマスタがないため、キロ程の前後 STATION_HALF_LENGTH_M
 	// 枠は切り詰めず、略図の上下の端で切る（駅上でも駅名の字の間隔を維持。現在位置の記号は枠の上に描画）
 	// ponytail: 橋の記号（従来の分岐記号と推定）は橋のマスタがないため非表示。マスタの用意時に追加
-	const stations = $derived(
-		trip.timetable.stops
-			.map((s) => ({
-				s,
-				top: y(s.kilopost + STATION_HALF_LENGTH_M * dir),
-				bottom: y(s.kilopost - STATION_HALF_LENGTH_M * dir)
-			}))
-			.filter((r) => r.bottom > 0 && r.top < height)
-	);
 	// 駅名は 1 字ずつ縦に詰めて、枠の中央に配置（実機の観察）。
-	// 枠に収まらない長い駅名（画面の高さが低い環境の 5 字以上など）は、字を縮小して収容。最小の字の大きさ未満なら非表示
+	// 枠に収まらない長い駅名は字を縮小して収容。最小の字の大きさでも収まらない場合（8 字の駅名など）は、
+	// 枠を駅の中心から上下に延長（駅の範囲は仮の値のため、駅名の表示を優先）
 	const NAME_FS = 17;
 	const NAME_MIN_FS = 10;
 	const NAME_PAD = 8;
 	const NAME_GAP = 2;
+	const stations = $derived(
+		trip.timetable.stops
+			.map((s) => {
+				const a = y(s.kilopost + STATION_HALF_LENGTH_M * dir);
+				const b = y(s.kilopost - STATION_HALF_LENGTH_M * dir);
+				const half = Math.max(b - a, [...s.station].length * (NAME_MIN_FS + NAME_GAP) + NAME_PAD * 2) / 2;
+				return { s, top: (a + b) / 2 - half, bottom: (a + b) / 2 + half };
+			})
+			.filter((r) => r.bottom > 0 && r.top < height)
+	);
 	const nameChars = (name: string, top: number, bottom: number) => {
 		const chars = [...name];
 		const fs = Math.min(NAME_FS, (bottom - top - NAME_PAD * 2) / chars.length - NAME_GAP);
 		const step = fs + NAME_GAP;
 		const first = (top + bottom) / 2 - (step * (chars.length - 1)) / 2;
-		return fs < NAME_MIN_FS ? [] : chars.map((c, i) => ({ c, y: first + step * i, fs }));
+		return chars.map((c, i) => ({ c, y: first + step * i, fs }));
 	};
 	// 臨時の速度制限（徐行）の区間。線路の上に黄色の帯（実機の観察）
 	const slows = $derived(
