@@ -2,7 +2,13 @@
 <html lang="ja">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=820, viewport-fit=cover" />
+		<meta id="viewport" name="viewport" content="width=device-width, viewport-fit=cover" />
+		<script>
+			// 画面の幅が 820 未満の端末（スマホ、iPad mini）のみ、幅 820 に固定して縮小表示（iPad 縦の配置の維持）。
+			// iPad では幅の固定で、回転後や表示の初期化時にレイアウトの高さが実際より低く算出されるため、device-width のまま
+			if (Math.min(screen.width, screen.height) < 820)
+				document.getElementById('viewport').content = 'width=820, viewport-fit=cover';
+		</script>
 		<meta name="theme-color" content="#000000" />
 		<meta name="text-scale" content="scale" />
 		%sveltekit.head%
