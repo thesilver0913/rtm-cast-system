@@ -222,11 +222,17 @@ export function isApproaching(
 }
 
 /**
- * 停車・発車の自動記録で発行する操作。速度の変化の瞬間のみ（走行 → 停止で「停車」、停止 → 走行で「発車」）。
- * 「停車」は接近中、かつ次の停車駅の近傍（AUTO_ARRIVE_RANGE_M 以内）の場合のみ。
+ * 自動記録で発行する操作。速度の変化の瞬間のみ（走行 → 停止で「停車」、停止 → 走行で「発車」）。
+ * 「停車」は常に自動（実機の観察）で、接近中かつ次の停車駅の近傍（AUTO_ARRIVE_RANGE_M 以内）の場合のみ。
+ * 「発車」は autoDepart（自動送り）の場合のみ。手動送りでは「次へ」の押下で記録。
  * 変化の瞬間に限る理由は、「戻る」での取り消し直後の再記録の防止。prevKmh が null（初回）なら発行なし。
  */
-export function autoRunCommand(state: TripState, prevKmh: number | null, kmh: number): "arrive" | "depart" | null {
+export function autoRunCommand(
+  state: TripState,
+  prevKmh: number | null,
+  kmh: number,
+  autoDepart = true,
+): "arrive" | "depart" | null {
   if (prevKmh === null) return null;
   const was = prevKmh < STOPPED_BELOW_KMH;
   const now = kmh < STOPPED_BELOW_KMH;
@@ -234,7 +240,7 @@ export function autoRunCommand(state: TripState, prevKmh: number | null, kmh: nu
     const d = distanceToNextStop(state.timetable, state.position.kilopost, state.actuals);
     return d !== null && d <= AUTO_ARRIVE_RANGE_M ? "arrive" : null;
   }
-  if (was && !now && state.phase === "stopped") return "depart";
+  if (was && !now && state.phase === "stopped" && autoDepart) return "depart";
   return null;
 }
 

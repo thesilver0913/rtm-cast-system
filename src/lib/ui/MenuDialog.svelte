@@ -30,7 +30,7 @@
 		/** WebCTC の使用の切り替え。なければ非表示 */
 		onlivetoggle?: () => void;
 		autoOn?: boolean;
-		/** 停車・発車の自動記録の切り替え。なければ非表示 */
+		/** 自動送り（発車の自動記録）の切り替え。なければ非表示 */
 		onautotoggle?: () => void;
 		onclose: () => void;
 	} = $props();
@@ -90,8 +90,10 @@
 				{#if onautotoggle}
 					<li>
 						<button type="button" class="row" onclick={act(onautotoggle)}>
-							<span class="main">停車・発車の自動記録　{autoOn ? '使用中' : '不使用'}</span>
-							<span class="sub">駅の近傍での停止で「停車」、動き出しで「発車」を記録（WebCTC の使用中のみ）。誤記録は「戻る」で取り消し</span>
+							<span class="main">自動送り　{autoOn ? '使用中' : '不使用'}</span>
+							<span class="sub">{autoOn
+									? '停車・発車とも自動で記録（駅の近傍での停止と、動き出し）'
+									: '停車は自動、発車は「次へ」で記録'}。WebCTC の使用中のみ動作。誤記録は「戻る」で取り消し</span>
 						</button>
 					</li>
 				{/if}

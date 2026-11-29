@@ -139,6 +139,9 @@ test("停車・発車の自動記録は、駅の近傍での停止と、停車�
   expect(autoRunCommand(at(14000, "stopped"), 0, 3)).toBe("depart");
   expect(autoRunCommand(at(14000, "stopped"), 3, 5)).toBeNull(); // 走行の継続
   expect(autoRunCommand(at(14000, "running"), 0, 3)).toBeNull();
+  // 手動送り: 停車は自動、発車は「次へ」のみ
+  expect(autoRunCommand(at(13900, "approaching"), 30, 0, false)).toBe("arrive");
+  expect(autoRunCommand(at(14000, "stopped"), 0, 3, false)).toBeNull();
 });
 
 test("駅接近の判定", () => {

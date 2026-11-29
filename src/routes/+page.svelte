@@ -3,7 +3,7 @@
 	ヘッダーの列車番号の押下で再選択。
 	WebCTC（LiveSource）から自車を特定し、位置と編成両数を送出。名前が行路の次の列車番号に変われば次の列車へ切り替え。
 	検索パラメータ live=off、または設定のダイアログで WebCTC を不使用（開発用の操作で位置を動かす場合）。
-	停車・発車の自動記録（既定は使用）は、WebCTC の速度の変化から autoRunCommand で判定し dispatch。
+	停車は WebCTC の速度の変化から常に自動で記録。発車は自動送り（既定）なら自動、手動送りなら「次へ」で記録（autoRunCommand）。
 -->
 <script lang="ts">
 	import { httpMasterSource, tripStateOf, type RouteMaster, type WorkSummary } from '#lib/adapters/master-source.ts';
@@ -80,7 +80,7 @@
 		if (!k) return lost();
 		store.updatePosition({ kilopost: k.kilopost, accuracy: Math.round(k.offset), updatedAtMs: Date.now(), valid: true });
 		store.updateCarCount(d.formation.carCount);
-		const auto = autoOn ? autoRunCommand(store.state, prevKmh, d.formation.speedKmh) : null;
+		const auto = autoRunCommand(store.state, prevKmh, d.formation.speedKmh, autoOn);
 		if (auto) store.dispatch({ type: auto, atSec: secondsOfDayAt(correctedNowMs(store.state.clock, Date.now())) });
 		prevKmh = d.formation.speedKmh;
 	}

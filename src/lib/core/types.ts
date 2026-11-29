@@ -202,9 +202,9 @@ export interface TripState {
 // ---------------------------------------------------------------------------
 
 export type Command =
-  /** 「停車」ボタン。実績の着時刻を記録して stopped へ */
+  /** 停車（自動記録、または接近中の「次へ」）。実績の着時刻を記録して stopped へ */
   | { type: "arrive"; atSec: SecondsOfDay }
-  /** 「発車」ボタン。実績の発時刻を記録して running へ */
+  /** 発車（停車中の「次へ」、または自動送り）。実績の発時刻を記録して running へ */
   | { type: "depart"; atSec: SecondsOfDay }
   /** 「戻る」ボタン。直前の実績記録の取り消し */
   | { type: "undo" }

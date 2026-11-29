@@ -18,7 +18,7 @@
 	// ontrain: ヘッダーの列車番号のタップ（行路・列車の再選択）
 	// liveMessage: WebCTC との照合の問題（列車なし・食い違いなど）。押下で onlive
 	// liveText・liveOn・onlivetoggle: 状態と設定のダイアログでの WebCTC の表示と切り替え
-	// autoOn・onautotoggle: 設定のダイアログでの停車・発車の自動記録の切り替え
+	// autoOn・onautotoggle: 設定のダイアログでの自動送り（発車の自動記録）の切り替え
 	let {
 		store,
 		ontrain,

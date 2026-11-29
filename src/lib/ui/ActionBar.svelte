@@ -37,7 +37,8 @@
 		{#if fromDevice}<span class="source" title="サーバーと未同期">端末</span>{/if}
 	</time>
 	<button type="button" class="undo" disabled={!canUndo} onclick={() => dispatch({ type: 'undo' })}>戻る</button>
-	<button type="button" class="act" disabled={!canAct} onclick={act}>{phase === 'stopped' ? '発車' : '停車'}</button>
+	<!-- 「次へ」: 停車中は発車、接近中は停車（停車は通常は自動。WebCTC の不使用時の手動の記録用） -->
+	<button type="button" class="act" disabled={!canAct} onclick={act}>次へ</button>
 </div>
 
 <style>
