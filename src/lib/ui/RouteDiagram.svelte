@@ -30,14 +30,18 @@
 			}))
 			.filter((r) => r.bottom > 0 && r.top < height)
 	);
-	// 駅名は 1 字ずつ縦に詰めて、枠の中央に配置（実機の観察）
+	// 駅名は 1 字ずつ縦に詰めて、枠の中央に配置（実機の観察）。
+	// 枠に収まらない長い駅名（画面の高さが低い環境の 5 字以上など）は、字を縮小して収容。最小の字の大きさ未満なら非表示
 	const NAME_FS = 17;
+	const NAME_MIN_FS = 10;
 	const NAME_PAD = 8;
-	const NAME_STEP = NAME_FS + 2;
+	const NAME_GAP = 2;
 	const nameChars = (name: string, top: number, bottom: number) => {
 		const chars = [...name];
-		const first = (top + bottom) / 2 - (NAME_STEP * (chars.length - 1)) / 2;
-		return chars.map((c, i) => ({ c, y: first + NAME_STEP * i }));
+		const fs = Math.min(NAME_FS, (bottom - top - NAME_PAD * 2) / chars.length - NAME_GAP);
+		const step = fs + NAME_GAP;
+		const first = (top + bottom) / 2 - (step * (chars.length - 1)) / 2;
+		return fs < NAME_MIN_FS ? [] : chars.map((c, i) => ({ c, y: first + step * i, fs }));
 	};
 	// 臨時の速度制限（徐行）の区間。線路の上に黄色の帯（実機の観察）
 	const slows = $derived(
@@ -67,12 +71,9 @@
 			<g aria-label="{s.station}駅">
 				<!-- 時刻表の駅カードと同じ面と枠（停車駅は青、通過駅は灰） -->
 				<rect class="station {s.kind}" x="26" y={top} width="26" height={bottom - top} rx="8" />
-				<!-- 枠に収まらない駅名は非表示（駅の範囲の設定が短い場合） -->
-				{#if bottom - top >= [...s.station].length * NAME_STEP + NAME_PAD * 2}
-					{#each nameChars(s.station, top, bottom) as { c, y: cy }, i (i)}
-						<text class="station-name {s.kind}" x="39" y={cy} font-size={NAME_FS}>{c}</text>
-					{/each}
-				{/if}
+				{#each nameChars(s.station, top, bottom) as { c, y: cy, fs }, i (i)}
+					<text class="station-name {s.kind}" x="39" y={cy} font-size={fs}>{c}</text>
+				{/each}
 			</g>
 		{/each}
 		{#each others as s (s.kilopost)}
