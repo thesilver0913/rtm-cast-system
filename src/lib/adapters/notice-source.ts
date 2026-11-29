@@ -1,6 +1,6 @@
 // NoticeSource。通告の受け渡しのバックエンド（デモ版は worker/demo.ts の /notices）との接続。
-// 運転台: 自車あての一覧の定期取得と、受領の送信。受領は未送信キュー（localStorage）を経由し、送信の成功まで再送。
-//   受領の送信は通告 id で冪等（二重の送信も無害）なため、冪等キーは通告 id。
+// 運転台: 自車あて（と全区間）の一覧の定期取得と、受領の送信。受領は未送信キュー（localStorage）を経由し、送信の成功まで再送。
+//   受領の送信は通告 id と列車番号で冪等（二重の送信も無害）なため、冪等キーは通告 id と列車番号の組。
 // 指令: 全件の取得・作成・取り消し（合言葉）。
 // ponytail: 配信は定期取得（3 秒）。WebSocket / SSE は本番のバックエンド（M6）で
 
@@ -11,19 +11,28 @@ export const NOTICE_POLL_MS = 3000;
 const QUEUE_KEY = "ackQueue";
 
 export interface DriverNoticeSource {
-  /** 自車あての一覧を一定間隔で通知（受領の送信待ちの id を添える）。停止用の関数を返却 */
+  /** 自車あての一覧を一定間隔で通知（自車の受領の送信待ちの id を添える）。停止用の関数を返却 */
   watch(trainNo: string, onList: (list: ServerNotice[], pending: string[]) => void, onError: (message: string) => void): () => void;
   /** 受領の送信（キューへ追加し、即時に送信を試行） */
-  ack(id: string): void;
+  ack(id: string, trainNo: string): void;
 }
 
+type Pending = { id: string; trainNo: string };
+
 export function driverNoticeSource(base = "/notices", intervalMs = NOTICE_POLL_MS): DriverNoticeSource {
-  const queue = (): string[] => JSON.parse(globalThis.localStorage?.getItem(QUEUE_KEY) ?? "[]");
-  const setQueue = (ids: string[]) => localStorage.setItem(QUEUE_KEY, JSON.stringify(ids));
+  // 旧形式（id のみ）の残りは破棄
+  const queue = (): Pending[] =>
+    (JSON.parse(globalThis.localStorage?.getItem(QUEUE_KEY) ?? "[]") as unknown[]).filter(
+      (p): p is Pending => typeof p === "object" && p !== null && "trainNo" in p,
+    );
+  const setQueue = (items: Pending[]) => localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+  const same = (a: Pending) => (b: Pending) => a.id === b.id && a.trainNo === b.trainNo;
   const flush = async () => {
-    for (const id of queue()) {
-      const res = await fetch(`${base}/${encodeURIComponent(id)}/ack`, { method: "POST" }).catch(() => null);
-      if (res?.ok) setQueue(queue().filter((x) => x !== id));
+    for (const p of queue()) {
+      const res = await fetch(`${base}/${encodeURIComponent(p.id)}/ack?train=${encodeURIComponent(p.trainNo)}`, { method: "POST" }).catch(
+        () => null,
+      );
+      if (res?.ok) setQueue(queue().filter((x) => !same(p)(x)));
     }
   };
   return {
@@ -37,8 +46,8 @@ export function driverNoticeSource(base = "/notices", intervalMs = NOTICE_POLL_M
           if (!res.ok) throw new Error(`通告の取得が ${res.status} を返却`);
           const list: ServerNotice[] = await res.json();
           // 受領の確定した通告はキューから除去（送信の応答の喪失時）
-          setQueue(queue().filter((id) => !list.some((n) => n.id === id && n.ackedAt)));
-          if (!stopped) onList(list, queue());
+          setQueue(queue().filter((p) => !(p.trainNo === trainNo && list.some((n) => n.id === p.id && n.acks[trainNo]))));
+          if (!stopped) onList(list, queue().filter((p) => p.trainNo === trainNo).map((p) => p.id));
         } catch (e) {
           if (!stopped) onError(e instanceof Error ? e.message : String(e));
         }
@@ -50,8 +59,8 @@ export function driverNoticeSource(base = "/notices", intervalMs = NOTICE_POLL_M
         clearTimeout(timer);
       };
     },
-    ack(id) {
-      if (!queue().includes(id)) setQueue([...queue(), id]);
+    ack(id, trainNo) {
+      if (!queue().some(same({ id, trainNo }))) setQueue([...queue(), { id, trainNo }]);
       void flush();
     },
   };

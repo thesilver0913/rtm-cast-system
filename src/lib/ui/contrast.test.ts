@@ -45,6 +45,8 @@ const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-green', 'color-dispatch-row', LARGE],
 	['color-text', 'color-green', LARGE],
 	['color-blue', 'color-dispatch-bg', LARGE],
+	// 区間の通告の印（青の円に白の拡声器）
+	['color-blue', 'color-dispatch-row', LARGE],
 	// 指令の画面の文言（無効なボタンの文字、誤りの赤い文字）
 	['color-ink-secondary', 'color-dispatch-row', TEXT],
 	['color-red', 'color-dispatch-bg', TEXT],

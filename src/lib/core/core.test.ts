@@ -206,15 +206,30 @@ test("通告の受領は 未受領 → 送信中 → 受領済 の順にのみ�
 
 test("サーバーの通告の反映（受領の確定を優先、送信待ちは送信中、取り消しは除去）", () => {
   const kind = { type: "other", title: "注意", body: "徐行" } as const;
-  const sv = (id: string, ackedAt: string | null = null) => ({ id, number: 1, trainNo: "7001", kind, issuedAt: "2026-06-22T03:00:00.000Z", ackedAt });
+  const sv = (id: string, acks: Record<string, string> = {}, trainNo = "2309G") => ({
+    id, number: 1, target: { type: "train", trainNo } as const, kind, issuer: "葛城ひなた", issuedAt: "2026-06-22T03:00:00.000Z", acks,
+  });
+  const acked = { "2309G": "2026-06-22T03:01:00.000Z" };
   let st = reduceTrip(initialState(), { type: "selectNotice", id: "n-2001" });
-  st = applyServerNotices(st, [sv("a"), sv("b"), sv("c", "2026-06-22T03:01:00.000Z")], ["b"]);
-  expect(st.notices.map((n) => n.status)).toEqual(["unacked", "acking", "acked"]);
+  st = applyServerNotices(st, [sv("a"), sv("b"), sv("c", acked), sv("d", {}, "7001")], ["b"]);
+  expect(st.notices.map((n) => n.status)).toEqual(["unacked", "acking", "acked"]); // 他の列車あて（d）は除外
   expect(st.selectedNoticeId).toBe(null); // 取り消された通告の選択は解除
   st = reduceTrip(st, { type: "ackNotice", id: "a" });
   expect(applyServerNotices(st, [sv("a")], []).notices[0].status).toBe("acking"); // 端末の受領操作中は維持
-  const same = applyServerNotices(st, [sv("a"), sv("b"), sv("c", "2026-06-22T03:01:00.000Z")], ["a", "b"]);
-  expect(applyServerNotices(same, [sv("a"), sv("b"), sv("c", "2026-06-22T03:01:00.000Z")], ["a", "b"])).toBe(same); // 変化なしは不変
+  expect(applyServerNotices(st, [sv("c", { "7001": "2026-06-22T03:01:00.000Z" })], []).notices[0].status).toBe("unacked"); // 他の列車の受領は無関係
+  const same = applyServerNotices(st, [sv("a"), sv("b"), sv("c", acked)], ["a", "b"]);
+  expect(applyServerNotices(same, [sv("a"), sv("b"), sv("c", acked)], ["a", "b"])).toBe(same); // 変化なしは不変
+});
+
+test("区間の通告は時刻表の範囲に掛かる列車のみ、本文の先頭に区間を付記", () => {
+  const sec = (id: string, from: string, to: string) => ({
+    id, number: 1, target: { type: "section", from, to } as const, kind: { type: "other", title: "運転規制", body: "25 km/h 以下" } as const,
+    issuer: "葛城ひなた", issuedAt: "2026-06-22T03:00:00.000Z", acks: {},
+  });
+  // サンプルの列車は富田浜（8.2 km）〜亀山（34.1 km）
+  const st = applyServerNotices(initialState(), [sec("in", "河原田", "四日市"), sec("edge", "名古屋", "富田浜"), sec("x", "名古屋", "不明駅")], []);
+  expect(st.notices.map((n) => n.id)).toEqual(["in"]); // 範囲の端で接するだけ・不明な駅の区間は対象外
+  expect(st.notices[0].kind).toMatchObject({ body: "河原田〜四日市　25 km/h 以下" });
 });
 
 test("存在しない通告の選択は不可", () => {

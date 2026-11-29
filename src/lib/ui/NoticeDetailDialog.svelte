@@ -1,8 +1,10 @@
 <!--
-	指令の画面の通告の詳細のダイアログ。内容・宛先・作成と受領の時刻、取り消し（確認の後、ルートが実施）。
+	指令の画面の通告の詳細のダイアログ。内容・宛先・通告者・作成と受領の時刻（区間の通告は受領した列車ごと）、
+	取り消し（確認の後、ルートが実施）。
 	訂正は取り消しと新規作成で代替
 -->
 <script lang="ts">
+	import { targetText } from '../core/notice-hub.ts';
 	import type { ServerNotice } from '../core/types.ts';
 
 	let {
@@ -49,7 +51,7 @@
 	{#if notice}
 		<h2 id="notice-detail-title">第{notice.number}号</h2>
 		<dl>
-			<div><dt>宛先</dt><dd>{notice.trainNo}</dd></div>
+			<div><dt>宛先</dt><dd>{notice.target.type === 'section' ? `区間 ${targetText(notice.target)}` : notice.target.trainNo}</dd></div>
 			{#if notice.kind.type === 'trackChange'}
 				<div><dt>通告種別</dt><dd>着発線変更</dd></div>
 				<div><dt>駅・着線</dt><dd>{notice.kind.station}　{notice.kind.track}</dd></div>
@@ -57,8 +59,19 @@
 				<div><dt>件名</dt><dd>{notice.kind.title}</dd></div>
 				<div><dt>本文</dt><dd class="body">{notice.kind.body}</dd></div>
 			{/if}
+			<div><dt>通告者</dt><dd>{notice.issuer}</dd></div>
 			<div><dt>作成</dt><dd>{time(notice.issuedAt)}</dd></div>
-			<div><dt>受領</dt><dd>{notice.ackedAt ? time(notice.ackedAt) : '未受領'}</dd></div>
+			{#if notice.target.type === 'train'}
+				{@const at = notice.acks[notice.target.trainNo]}
+				<div><dt>受領</dt><dd>{at ? time(at) : '未受領'}</dd></div>
+			{:else}
+				<div>
+					<dt>受領</dt>
+					<dd>
+						{#each Object.entries(notice.acks) as [t, at] (t)}<span class="ack">{t}　{time(at)}</span>{:else}受領の列車なし{/each}
+					</dd>
+				</div>
+			{/if}
 		</dl>
 		{#if confirming}<p class="warn" role="alert">運転台の表示からも消去。もう一度の押下で取り消し</p>{/if}
 		{#if error}<p class="warn" role="alert">{error}</p>{/if}
@@ -111,6 +124,13 @@
 	}
 	dd {
 		font-size: 18px;
+	}
+	.ack {
+		display: block;
+		text-box: trim-both cap alphabetic;
+	}
+	.ack + .ack {
+		margin-top: 12px;
 	}
 	.body {
 		white-space: pre-wrap;

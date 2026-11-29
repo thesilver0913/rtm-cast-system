@@ -414,3 +414,17 @@ export function kilopostFromPos(
   }
   return best && best.offset <= maxOffset ? best : null;
 }
+
+/**
+ * 区間の通告の対象の列車か。区間（両端の駅のキロ程の間）と、時刻表の始発〜終着のキロ程の範囲が、長さを持って重なれば対象。
+ * 駅のキロ程は駅マスタ、なければ時刻表の駅。どちらにもない駅を含む区間は対象外
+ */
+export function sectionApplies(tt: Timetable, from: string, to: string, stations: StationMaster[]): boolean {
+  const k = (name: string) =>
+    stations.find((s) => s.name === name)?.kilopost ?? tt.stops.find((s) => s.station === name)?.kilopost ?? null;
+  const a = k(from);
+  const b = k(to);
+  if (a === null || b === null || tt.stops.length === 0) return false;
+  const ks = tt.stops.map((s) => s.kilopost);
+  return Math.min(Math.max(a, b), Math.max(...ks)) > Math.max(Math.min(a, b), Math.min(...ks));
+}

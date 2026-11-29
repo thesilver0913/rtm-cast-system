@@ -93,6 +93,16 @@ export function csvRows(text: string): string[][] {
     .map((r) => r.split(",").map((c) => c.trim()));
 }
 
+/** 指令者の名簿（dispatchers.csv。見出しは「名前」）。指令の画面の通告者の選択肢。重複は除去 */
+export const parseDispatchersCsv = (text: string): string[] => [...new Set(csvRows(text).map((r) => r[0]).filter(Boolean))];
+
+/** 指令者の名簿の取得（指令の画面のみ使用。運転台のマスタとは別に取得） */
+export async function httpDispatchers(base = "/master"): Promise<string[]> {
+  const res = await fetch(`${base}/dispatchers.csv`);
+  if (!res.ok) throw new Error(`マスタ dispatchers.csv の取得不可（${res.status}）`);
+  return parseDispatchersCsv(await res.text());
+}
+
 const num = (s: string | undefined) => (s === undefined || s === "" ? NaN : Number(s));
 
 /** kiloposts.csv（駅名,キロ程(m),略称）の読み取り。キロ程が空の行は除外 */

@@ -1,19 +1,27 @@
 <!--
 	指令の画面の入口（/dispatch。docs/tasks.md の M6b）。合言葉の入力の後、通告の一覧を定期取得（NoticeSource）。
 	宛先の候補は WebCTC の走行中の列車（LiveSource）とダイヤの列車（MasterSource）、着変の駅の候補はその列車の停車駅。
+	通告者は指令者の名簿（dispatchers.csv）から選択し、端末に保存。
 	合言葉は端末に保存（localStorage）。不一致の応答で消去し、再入力
 -->
 <script lang="ts">
-	import { httpMasterSource, type RouteMaster } from '#lib/adapters/master-source.ts';
+	import { httpDispatchers, httpMasterSource, type RouteMaster } from '#lib/adapters/master-source.ts';
 	import { dispatchNoticeSource, NOTICE_POLL_MS, UnauthorizedError } from '#lib/adapters/notice-source.ts';
 	import { webctcLiveSource } from '#lib/adapters/webctc.ts';
-	import type { NoticeInput } from '#lib/core/notice-hub.ts';
+	import { targetText, type NoticeInput } from '#lib/core/notice-hub.ts';
 	import type { ServerNotice } from '#lib/core/types.ts';
 	import DispatchScreen from '#lib/ui/DispatchScreen.svelte';
 	import NoticeDetailDialog from '#lib/ui/NoticeDetailDialog.svelte';
 	import NoticeFormDialog from '#lib/ui/NoticeFormDialog.svelte';
 
 	const TOKEN_KEY = 'dispatchToken';
+	const ISSUER_KEY = 'dispatcher';
+	let dispatchers = $state.raw<string[]>([]);
+	let issuer = $state(globalThis.localStorage?.getItem(ISSUER_KEY) ?? '');
+	function setIssuer(name: string) {
+		issuer = name;
+		localStorage.setItem(ISSUER_KEY, name);
+	}
 	let token = $state(globalThis.localStorage?.getItem(TOKEN_KEY) ?? '');
 	let input = $state('');
 	let notices = $state.raw<ServerNotice[]>([]);
@@ -59,6 +67,14 @@
 	// 宛先の候補（取得の失敗は候補なしで継続）
 	$effect(() => {
 		httpMasterSource().load().then((r) => (route = r), () => {});
+		httpDispatchers().then(
+			(list) => {
+				dispatchers = list;
+				// 未選択・名簿にない名前は名簿の先頭
+				if (!list.includes(issuer) && list.length) setIssuer(list[0]);
+			},
+			(e) => (error = e instanceof Error ? e.message : String(e))
+		);
 	});
 	$effect(() => {
 		if (!token) return;
@@ -70,21 +86,29 @@
 	/** 列車番号 → ダイヤの列車のキー */
 	const keys = $derived(new Map(route?.works.flatMap((w) => w.trains.map((t) => [t.trainNo, t.key] as const)) ?? []));
 	const trains = $derived([...new Set([...running, ...[...keys.keys()].sort()])]);
+	const allStations = $derived(route?.master.stations.map((s) => s.name) ?? []);
 	const stationsOf = (trainNo: string): string[] => {
 		const key = keys.get(trainNo);
 		const tt = key ? route?.train(key)?.timetable : null;
-		return tt ? tt.stops.filter((s) => s.kind === 'stop').map((s) => s.station) : (route?.master.stations.map((s) => s.name) ?? []);
+		return tt ? tt.stops.filter((s) => s.kind === 'stop').map((s) => s.station) : allStations;
 	};
 
-	async function create(n: NoticeInput) {
+	/** 宛先ごとに 1 件ずつ作成（指令番号は連番）。途中の失敗では、作成済みの宛先と未作成の宛先を示して中断 */
+	async function create(inputs: NoticeInput[]) {
 		if (!source) return;
+		const done: string[] = [];
 		try {
-			await source.create(n);
+			for (const n of inputs) {
+				await source.create(n);
+				done.push(targetText(n.target));
+			}
 		} catch (e) {
 			if (e instanceof UnauthorizedError) logout('合言葉の不一致');
-			throw e;
+			const rest = inputs.map((n) => targetText(n.target)).filter((t) => !done.includes(t));
+			throw new Error(`${e instanceof Error ? e.message : String(e)}。未作成: ${rest.join('、')}${done.length ? `（作成済み: ${done.join('、')}）` : ''}`);
+		} finally {
+			await refresh();
 		}
-		await refresh();
 	}
 	async function cancel(id: string) {
 		if (!source) return;
@@ -108,8 +132,17 @@
 		</form>
 	</main>
 {:else}
-	<DispatchScreen {notices} {error} onnew={() => (creating = true)} onopen={(n) => (opened = n)} onlogout={() => logout()} />
-	<NoticeFormDialog open={creating} {trains} {stationsOf} onsubmit={create} onclose={() => (creating = false)} />
+	<DispatchScreen
+		{notices}
+		{error}
+		{dispatchers}
+		{issuer}
+		onissuer={setIssuer}
+		onnew={() => (creating = true)}
+		onopen={(n) => (opened = n)}
+		onlogout={() => logout()}
+	/>
+	<NoticeFormDialog open={creating} {trains} {stationsOf} {allStations} {issuer} onsubmit={create} onclose={() => (creating = false)} />
 	<NoticeDetailDialog notice={opened} oncancel={cancel} onclose={() => (opened = null)} />
 {/if}
 

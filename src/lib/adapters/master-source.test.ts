@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { focusIndex } from "../core/derive.ts";
 import { reduceTrip } from "../core/reduce.ts";
-import { buildRouteMaster, csvRows, MASTER_FILES, tripStateOf, type MasterTexts } from "./master-source.ts";
+import { buildRouteMaster, csvRows, MASTER_FILES, parseDispatchersCsv, tripStateOf, type MasterTexts } from "./master-source.ts";
 
 const read = (f: string) => readFileSync(new URL(`../../../static/master/${f}`, import.meta.url), "utf8");
 const texts = Object.fromEntries(Object.entries(MASTER_FILES).map(([k, f]) => [k, read(f)])) as MasterTexts;
@@ -90,4 +90,9 @@ test("位置の指定がなければ、始発駅に停車中から開始し、�
 
 test("キロ程は起点（遊園前）から正の値で、使用する列車の駅に負のキロ程なし", () => {
   expect(route.master.stations.filter((s) => s.kilopost < 0)).toEqual([]);
+});
+
+test("指令者の名簿の読み取り（見出し・空行・重複を除去）。実マスタも読み取り可", () => {
+  expect(parseDispatchersCsv("名前\n葛城ひなた\n\n指令員1\n葛城ひなた\n")).toEqual(["葛城ひなた", "指令員1"]);
+  expect(parseDispatchersCsv(read("dispatchers.csv")).length).toBeGreaterThan(0);
 });

@@ -152,17 +152,21 @@ export interface Notice {
   status: NoticeStatus;
 }
 
+/** 通告の宛先。列車、または区間（両端の駅名。区間を通る全列車が対象） */
+export type NoticeTarget = { type: "train"; trainNo: string } | { type: "section"; from: string; to: string };
+
 /** バックエンドが保管する通告（指令の画面と運転台の受け渡し）。取り消しは削除 */
 export interface ServerNotice {
   id: string;
   number: number;
-  /** 宛先の列車番号 */
-  trainNo: string;
+  target: NoticeTarget;
   kind: NoticeKind;
+  /** 通告者（指令者）。名簿（dispatchers.csv）の名前 */
+  issuer: string;
   /** ISO 8601 */
   issuedAt: string;
-  /** 受領の確定の時刻（ISO 8601）。未受領は null */
-  ackedAt: string | null;
+  /** 受領の確定。列車番号 → 時刻（ISO 8601）。区間の通告は列車ごと */
+  acks: Record<string, string>;
 }
 
 // ---------------------------------------------------------------------------

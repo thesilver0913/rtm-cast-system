@@ -96,7 +96,8 @@
 	// 確認ダイアログで受領した通告（送信中）を送信
 	const acking = $derived(store?.state.notices.filter((n) => n.status === 'acking').map((n) => n.id) ?? []);
 	$effect(() => {
-		for (const id of acking) notices.ack(id);
+		const no = untrack(() => trainNo);
+		for (const id of acking) if (no) notices.ack(id, no);
 	});
 
 	function lost() {
