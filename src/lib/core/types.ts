@@ -138,8 +138,18 @@ export interface Master {
 /** 未受領 / 送信中 / 受領済 */
 export type NoticeStatus = "unacked" | "acking" | "acked";
 
+/**
+ * 通告の種類。受領後は運転台の画面へ常時反映（derive.ts の effectiveTrip）。駅は時刻表の駅の id（= 駅名）で照合
+ * - trackChange: 着線変更 / slow: 徐行（区間の両端の駅名と速度） / hold: 運転抑止（指示まで停車）
+ * - stopChange: 臨時停車（stop: true）・臨時通過（stop: false） / terminate: 行先変更・打ち切り（その駅を終着に）
+ * - other: 自由文
+ */
 export type NoticeKind =
   | { type: "trackChange"; stationId: string; station: string; track: string }
+  | { type: "slow"; from: string; to: string; kmh: number }
+  | { type: "hold"; stationId: string; station: string }
+  | { type: "stopChange"; stationId: string; station: string; stop: boolean }
+  | { type: "terminate"; stationId: string; station: string }
   | { type: "other"; title: string; body: string };
 
 export interface Notice {

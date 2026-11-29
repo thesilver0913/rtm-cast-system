@@ -1,6 +1,6 @@
 <!-- 運転支援の画面全体。TripStore を受理し、部品を配置。データの入口（サンプル・実マスタ）はルート側で決定 -->
 <script lang="ts">
-	import { correctedNowMs, focusIndex, secondsOfDayAt, sectionSpeedRows } from '../core/derive.ts';
+	import { correctedNowMs, effectiveTrip, focusIndex, secondsOfDayAt, sectionSpeedRows } from '../core/derive.ts';
 	import type { Notice } from '../core/types.ts';
 	import type { TripStore } from '../state/trip.svelte.ts';
 	import AckDialog from './AckDialog.svelte';
@@ -51,7 +51,9 @@
 	});
 
 	const trip = $derived(store.state);
-	const focus = $derived(focusIndex(trip.timetable, trip.position.kilopost, trip.actuals));
+	// 通告を反映した表示（受領済みと選択中の通告。marks は駅の変更の印）
+	const view = $derived(effectiveTrip(trip, trip.selectedNoticeId));
+	const focus = $derived(focusIndex(view.trip.timetable, trip.position.kilopost, trip.actuals));
 	// 補正後の現在時刻（停車中の発車の秒読み）。端末の時刻は画面側で計時（コアは時刻を引数で受理）
 	let now = $state(Date.now());
 	$effect(() => {
@@ -84,16 +86,16 @@
 <main class="screen">
 	<HeaderBar train={trip.train} {speeds} {ontrain} onmenu={(k) => (menu = k)} />
 	<NoticeStrip notices={trip.notices} selectedNoticeId={trip.selectedNoticeId} ontap={tapNotice} />
-	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} {onstaff} />
+	<ContextBar destination={view.trip.train.destination} hazard={trip.hazard} position={trip.position} {onstaff} />
 	<div class="area">
-		<div class="strip"><TimetableStrip timetable={trip.timetable} {focus} /></div>
+		<div class="strip"><TimetableStrip timetable={view.trip.timetable} marks={view.marks} {focus} /></div>
 		<div class="lane">
-			<PerspectiveLane {trip} {focus} {nowSec} />
+			<PerspectiveLane trip={view.trip} marks={view.marks} {focus} {nowSec} />
 			{#if liveMessage}
 				<button type="button" class="live" onclick={onlive}>{liveMessage}</button>
 			{/if}
 		</div>
-		<div class="diagram"><RouteDiagram {trip} /></div>
+		<div class="diagram"><RouteDiagram trip={view.trip} /></div>
 		<div class="actions">
 			<ActionBar
 				clock={trip.clock}

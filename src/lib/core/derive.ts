@@ -237,7 +237,7 @@ export function autoRunCommand(
   const was = prevKmh < STOPPED_BELOW_KMH;
   const now = kmh < STOPPED_BELOW_KMH;
   if (!was && now && state.phase === "approaching" && state.position.valid) {
-    const d = distanceToNextStop(state.timetable, state.position.kilopost, state.actuals);
+    const d = distanceToNextStop(effectiveTrip(state).trip.timetable, state.position.kilopost, state.actuals);
     return d !== null && d <= AUTO_ARRIVE_RANGE_M ? "arrive" : null;
   }
   if (was && !now && state.phase === "stopped" && autoDepart) return "depart";
@@ -264,6 +264,21 @@ export function upcomingSpeedLimit(
     .filter((l) => l.kind === "restriction" && far(l) >= 0 && near(l) <= focus)
     .sort((a, b) => near(a) - near(b));
   return hits[0] ?? null;
+}
+
+/**
+ * 臨時の速度制限（徐行）のうち、駅 a のキロ程から進行方向に駅 b のキロ程までの間（a は含まず b は含む）に始まる最初のもの。
+ * レーンの駅のカードの間の帯に使用
+ */
+export function slowLimitStartingBetween(tt: Timetable, limits: SpeedLimit[], aK: Meters, bK: Meters): SpeedLimit | null {
+  const d = (k: Meters) => (k - aK) * tt.kilopostDirection;
+  const end = d(bK);
+  const hits = limits
+    .filter((l) => l.kind === "restriction" && l.temporary)
+    .map((l) => ({ l, near: Math.min(d(l.fromKilopost), d(l.toKilopost)) }))
+    .filter((x) => x.near > 0 && x.near <= end)
+    .sort((x, y) => x.near - y.near);
+  return hits[0]?.l ?? null;
 }
 
 export interface SectionSpeedRow {
@@ -314,23 +329,13 @@ export function stopTargetLabel(stop: StopTime, track: string, carCount: number,
 
 export interface DisplayedTrack {
   track: string;
-  /** 通告の値の表示中は true（ハイライト） */
+  /** 通告による変更（ハイライト） */
   highlighted: boolean;
-  /** 表示の元になった通告。ダイヤの値のとき null */
-  noticeId: string | null;
 }
 
-/**
- * 駅カードに出す着線。
- * 選択中の通告がその駅の着線変更ならその値（ハイライト付き）、それ以外はダイヤの値。
- * 通告の非選択時は、未受領でもダイヤの値のまま。
- */
-export function displayedTrack(stop: StopTime, notices: Notice[], selectedNoticeId: string | null): DisplayedTrack {
-  const selected = notices.find((n) => n.id === selectedNoticeId);
-  if (selected && selected.kind.type === "trackChange" && selected.kind.stationId === stop.id) {
-    return { track: selected.kind.track, highlighted: true, noticeId: selected.id };
-  }
-  return { track: stop.plannedTrack, highlighted: false, noticeId: null };
+/** 駅カードに出す着線。通告を反映した時刻表（effectiveTrip）の着線と、通告による変更の印 */
+export function displayedTrack(stop: StopTime, marks: Record<string, StopMark>): DisplayedTrack {
+  return { track: stop.plannedTrack, highlighted: marks[stop.id]?.track === true };
 }
 
 /** その駅に関わる通告の有無（駅カードの「変更あり」の判断に使用。表示は任意） */
@@ -415,16 +420,98 @@ export function kilopostFromPos(
   return best && best.offset <= maxOffset ? best : null;
 }
 
+/** 駅名のキロ程。駅マスタ、なければ時刻表の駅。どちらにもなければ null */
+function stationKilopost(tt: Timetable, stations: StationMaster[], name: string): Meters | null {
+  return stations.find((s) => s.name === name)?.kilopost ?? tt.stops.find((s) => s.station === name)?.kilopost ?? null;
+}
+
 /**
  * 区間の通告の対象の列車か。区間（両端の駅のキロ程の間）と、時刻表の始発〜終着のキロ程の範囲が、長さを持って重なれば対象。
- * 駅のキロ程は駅マスタ、なければ時刻表の駅。どちらにもない駅を含む区間は対象外
+ * キロ程の不明な駅を含む区間は対象外
  */
 export function sectionApplies(tt: Timetable, from: string, to: string, stations: StationMaster[]): boolean {
-  const k = (name: string) =>
-    stations.find((s) => s.name === name)?.kilopost ?? tt.stops.find((s) => s.station === name)?.kilopost ?? null;
-  const a = k(from);
-  const b = k(to);
+  const a = stationKilopost(tt, stations, from);
+  const b = stationKilopost(tt, stations, to);
   if (a === null || b === null || tt.stops.length === 0) return false;
   const ks = tt.stops.map((s) => s.kilopost);
   return Math.min(Math.max(a, b), Math.max(...ks)) > Math.max(Math.min(a, b), Math.min(...ks));
+}
+
+// ---------------------------------------------------------------------------
+// 通告の反映
+// ---------------------------------------------------------------------------
+
+/** 通告による駅の変更の印（画面の強調） */
+export interface StopMark {
+  track?: true;
+  kind?: true;
+  hold?: true;
+  terminal?: true;
+}
+
+/** 駅の変更の印の文言。運転抑止は要対応（赤）、他は青 */
+export function markTags(m: StopMark | undefined, kind: StopTime["kind"]): { text: string; alert: boolean }[] {
+  if (!m) return [];
+  return [
+    ...(m.hold ? [{ text: "抑止", alert: true }] : []),
+    ...(m.kind ? [{ text: kind === "stop" ? "臨時停車" : "臨時通過", alert: false }] : []),
+    ...(m.terminal ? [{ text: "行先変更", alert: false }] : []),
+  ];
+}
+
+/**
+ * 通告を反映した状態。受領済みの通告（と、previewId の選択中の通告）を通告番号の順に反映（後の番号が優先）。
+ * 着線変更は着線、臨時停車は着発とも通過時刻で停車、臨時通過は通過時刻（発、なければ着）で通過（始発・終着は対象外）、
+ * 行先変更はその駅を終着に（以降の駅の除去と行先の変更。始発は対象外）、徐行は速度制限（臨時）の追加、運転抑止は印のみ。
+ * 時刻表にない駅・キロ程の不明な駅の通告は無視。停車・接近の判定（reduce.ts）も受領済みの反映後の時刻表を使用
+ */
+export function effectiveTrip(state: TripState, previewId: string | null = null): { trip: TripState; marks: Record<string, StopMark> } {
+  const applied = state.notices
+    .filter((n) => n.kind.type !== "other" && (n.status === "acked" || n.id === previewId))
+    .sort((a, b) => a.number - b.number);
+  if (applied.length === 0) return { trip: state, marks: {} };
+  const tt = state.timetable;
+  let stops = [...tt.stops];
+  let destination = state.train.destination;
+  const speedLimits = [...state.master.speedLimits];
+  const marks: Record<string, StopMark> = {};
+  const mark = (id: string, m: StopMark) => (marks[id] = { ...marks[id], ...m });
+  for (const { kind: k } of applied) {
+    if (k.type === "other") continue;
+    if (k.type === "slow") {
+      const a = stationKilopost(tt, state.master.stations, k.from);
+      const b = stationKilopost(tt, state.master.stations, k.to);
+      if (a !== null && b !== null)
+        speedLimits.push({ kind: "restriction", fromKilopost: Math.min(a, b), toKilopost: Math.max(a, b), kmh: k.kmh, temporary: true });
+      continue;
+    }
+    const i = stops.findIndex((s) => s.id === k.stationId);
+    if (i < 0) continue;
+    const s = stops[i];
+    const inner = i > 0 && i < stops.length - 1;
+    if (k.type === "trackChange") {
+      stops[i] = { ...s, plannedTrack: k.track };
+      mark(s.id, { track: true });
+    } else if (k.type === "hold") {
+      mark(s.id, { hold: true });
+    } else if (k.type === "stopChange" && inner && (s.kind === "stop") !== k.stop) {
+      stops[i] = k.stop
+        ? { ...s, kind: "stop", arrival: s.departure }
+        : { ...s, kind: "pass", arrival: null, departure: s.departure ?? s.arrival };
+      mark(s.id, { kind: true });
+    } else if (k.type === "terminate" && i > 0) {
+      stops = [...stops.slice(0, i), { ...s, kind: "stop", arrival: s.arrival ?? s.departure, departure: null }];
+      destination = s.station;
+      mark(s.id, { terminal: true });
+    }
+  }
+  return {
+    trip: {
+      ...state,
+      timetable: { ...tt, stops },
+      train: { ...state.train, destination },
+      master: { ...state.master, speedLimits },
+    },
+    marks,
+  };
 }

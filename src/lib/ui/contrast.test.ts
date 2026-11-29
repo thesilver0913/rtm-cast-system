@@ -51,6 +51,10 @@ const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-ink-secondary', 'color-dispatch-row', TEXT],
 	['color-red', 'color-dispatch-bg', TEXT],
 	['color-red', 'color-text', TEXT],
+	// 徐行（黄色の円に黒の数字、通告カードの黄色の枠、レーンと略図の黄色の帯）
+	['color-bg', 'color-yellow', MAIN],
+	['color-yellow', 'color-surface-1', LARGE],
+	['color-yellow', 'color-bg', LARGE],
 	// 標識（白地に黒の数字、赤縁の白い菱形）
 	['color-bg', 'color-text', MAIN],
 	['color-red', 'color-text', LARGE]

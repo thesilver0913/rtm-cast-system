@@ -1,10 +1,12 @@
 <!--
 	指令の画面の新規通告作成のダイアログ。宛先は列車（複数可。候補は WebCTC の走行中の列車とダイヤの列車）か区間（起点と終点の駅）。
-	種別（着変 = 着線変更 / その他 = 件名と本文）。区間の宛先はその他のみ。着変の駅の候補は宛先の列車の停車駅。
+	種別は着変（駅と着線）・徐行（区間と速度）・抑止・臨時停車・臨時通過・行先変更（駅）・その他（件名と本文）。
+	区間の宛先は徐行（範囲は宛先の区間）とその他のみ。駅の候補は宛先の列車の駅。
 	通告者は左の帯で選択中の名前（issuer）。送信はルートが実施（onsubmit）。複数の列車は列車ごとに 1 件ずつ作成
 -->
 <script lang="ts">
 	import type { NoticeInput } from '../core/notice-hub.ts';
+	import type { NoticeKind } from '../core/types.ts';
 
 	let {
 		open,
@@ -18,7 +20,7 @@
 		open: boolean;
 		/** 宛先の候補（走行中を先頭） */
 		trains: string[];
-		/** 列車番号から停車駅の一覧（ダイヤにない列車は空） */
+		/** 列車番号から駅の一覧（ダイヤにない列車は空） */
 		stationsOf: (trainNo: string) => string[];
 		/** 区間の両端の候補（駅マスタの全駅） */
 		allStations: string[];
@@ -36,9 +38,22 @@
 	let targetType = $state<'train' | 'section'>('train');
 	let from = $state('');
 	let to = $state('');
-	let type = $state<'trackChange' | 'other'>('trackChange');
+	type KindType = 'trackChange' | 'slow' | 'hold' | 'stop' | 'pass' | 'terminate' | 'other';
+	const KINDS: [KindType, string][] = [
+		['trackChange', '着変'],
+		['slow', '徐行'],
+		['hold', '抑止'],
+		['stop', '臨時停車'],
+		['pass', '臨時通過'],
+		['terminate', '行先変更'],
+		['other', 'その他']
+	];
+	let type = $state<KindType>('trackChange');
 	let station = $state('');
 	let track = $state('');
+	let slowFrom = $state('');
+	let slowTo = $state('');
+	let kmh = $state<number | null>(null);
 	let title = $state('');
 	let body = $state('');
 	let sending = $state(false);
@@ -46,7 +61,8 @@
 
 	$effect(() => {
 		if (open && !dialog.open) {
-			draft = station = track = title = body = error = from = to = '';
+			draft = station = track = title = body = error = from = to = slowFrom = slowTo = '';
+			kmh = null;
 			targets = [];
 			type = 'trackChange';
 			targetType = 'train';
@@ -61,27 +77,53 @@
 		targets = all;
 		draft = '';
 	}
-	// 着変の駅の候補は宛先の列車の停車駅の和
+	// 駅の候補は宛先の列車の駅の和
 	const stations = $derived([...new Set(all.flatMap(stationsOf))]);
-	// 区間の宛先はその他のみ
-	const kindType = $derived(targetType === 'section' ? 'other' : type);
+	// 区間の宛先は徐行とその他のみ
+	const kinds = $derived(targetType === 'section' ? KINDS.filter(([k]) => k === 'slow' || k === 'other') : KINDS);
+	const kindType = $derived(kinds.some(([k]) => k === type) ? type : 'other');
+	const hasStation = $derived(['trackChange', 'hold', 'stop', 'pass', 'terminate'].includes(kindType));
+	const filled = (...v: string[]) => v.every((x) => x.trim() !== '');
 	const targetValid = $derived(
 		targetType === 'train' ? all.length > 0 : from.trim() !== '' && to.trim() !== '' && from.trim() !== to.trim()
 	);
 	const count = $derived(targetType === 'train' ? all.length : 1);
+	const kmhValid = $derived(kmh !== null && Number.isInteger(kmh) && kmh >= 5 && kmh <= 160);
 	const valid = $derived(
-		targetValid && (kindType === 'trackChange' ? station.trim() !== '' && track.trim() !== '' : title.trim() !== '' && body.trim() !== '')
+		targetValid &&
+			(kindType === 'other'
+				? filled(title, body)
+				: kindType === 'slow'
+					? kmhValid && (targetType === 'section' || (filled(slowFrom, slowTo) && slowFrom.trim() !== slowTo.trim()))
+					: filled(station) && (kindType !== 'trackChange' || filled(track)))
 	);
+
+	function makeKind(): NoticeKind {
+		switch (kindType) {
+			case 'trackChange':
+				return { type: 'trackChange', stationId: station, station, track };
+			case 'slow':
+				// 区間の宛先では範囲は宛先の区間（サーバーでも上書き）
+				return targetType === 'section'
+					? { type: 'slow', from, to, kmh: kmh ?? 0 }
+					: { type: 'slow', from: slowFrom, to: slowTo, kmh: kmh ?? 0 };
+			case 'hold':
+			case 'terminate':
+				return { type: kindType, stationId: station, station };
+			case 'stop':
+			case 'pass':
+				return { type: 'stopChange', stationId: station, station, stop: kindType === 'stop' };
+			case 'other':
+				return { type: 'other', title, body };
+		}
+	}
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		sending = true;
 		error = '';
 		try {
-			const kind =
-				kindType === 'trackChange'
-					? ({ type: 'trackChange', stationId: station, station, track } as const)
-					: ({ type: 'other', title, body } as const);
+			const kind = makeKind();
 			await onsubmit(
 				targetType === 'train'
 					? all.map((trainNo) => ({ target: { type: 'train', trainNo }, kind, issuer }))
@@ -154,26 +196,45 @@
 				{#each trains as t (t)}<option value={t}></option>{/each}
 			</datalist>
 		{/if}
-		{#if targetType === 'train'}
-			<div class="field" role="radiogroup" aria-label="通告種別">
-				<span class="name">通告種別</span>
-				<div class="types">
-					<button type="button" class:on={type === 'trackChange'} aria-pressed={type === 'trackChange'} onclick={() => (type = 'trackChange')}>着変</button>
-					<button type="button" class:on={type === 'other'} aria-pressed={type === 'other'} onclick={() => (type = 'other')}>その他</button>
-				</div>
+		<div class="field" role="radiogroup" aria-label="通告種別">
+			<span class="name">通告種別</span>
+			<div class="types">
+				{#each kinds as [k, label] (k)}
+					<button type="button" class:on={kindType === k} aria-pressed={kindType === k} onclick={() => (type = k)}>{label}</button>
+				{/each}
 			</div>
-		{/if}
-		{#if kindType === 'trackChange'}
+		</div>
+		{#if hasStation}
 			<label class="field">
-				<span class="name">駅</span>
+				<span class="name">{kindType === 'terminate' ? '新しい終着駅' : '駅'}</span>
 				<input bind:value={station} list="notice-stations" autocomplete="off" required />
 			</label>
 			<datalist id="notice-stations">
 				{#each stations as s (s)}<option value={s}></option>{/each}
 			</datalist>
+			{#if kindType === 'trackChange'}
+				<label class="field">
+					<span class="name">着線</span>
+					<input bind:value={track} autocomplete="off" placeholder="例 下1" required />
+				</label>
+			{/if}
+		{:else if kindType === 'slow'}
+			{#if targetType === 'train'}
+				<div class="field">
+					<span class="name">徐行の区間</span>
+					<div class="adder">
+						<input bind:value={slowFrom} list="notice-slow-stations" autocomplete="off" aria-label="徐行の起点の駅" placeholder="起点" />
+						<span class="tilde" aria-hidden="true">〜</span>
+						<input bind:value={slowTo} list="notice-slow-stations" autocomplete="off" aria-label="徐行の終点の駅" placeholder="終点" />
+					</div>
+				</div>
+				<datalist id="notice-slow-stations">
+					{#each allStations as s (s)}<option value={s}></option>{/each}
+				</datalist>
+			{/if}
 			<label class="field">
-				<span class="name">着線</span>
-				<input bind:value={track} autocomplete="off" placeholder="例 下1" required />
+				<span class="name">速度（km/h 以下。5〜160）</span>
+				<input type="number" bind:value={kmh} min="5" max="160" step="1" inputmode="numeric" placeholder="例 25" required />
 			</label>
 		{:else}
 			<label class="field">
@@ -314,6 +375,7 @@
 	}
 	.types {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 10px;
 	}
 	.types button {

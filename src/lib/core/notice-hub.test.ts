@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ackServerNotice, addNotice, cancelServerNotice, matchNotice, parseNoticeInput } from "./notice-hub.ts";
+import { ackServerNotice, addNotice, cancelServerNotice, matchNotice, noticeText, parseNoticeInput } from "./notice-hub.ts";
 
 const other = { type: "other", title: "運転規制", body: "25 km/h 以下" } as const;
 
@@ -18,6 +18,28 @@ test("通告の入力の検査（宛先・種別・通告者の必須項目、�
   expect(parseNoticeInput({ target: { type: "train", trainNo: "" }, kind: other, issuer: "a" })).toBe(null);
   expect(parseNoticeInput({ target: { type: "train", trainNo: "7001" }, kind: { ...other, body: "x".repeat(401) }, issuer: "a" })).toBe(null);
   expect(parseNoticeInput(null)).toBe(null);
+});
+
+test("追加の種類の入力の検査（徐行は区間あて可で範囲は宛先の区間、速度は 5〜160 の整数）", () => {
+  const train = { type: "train", trainNo: "7001" };
+  const section = { type: "section", from: "寺坂", to: "桂" };
+  expect(parseNoticeInput({ target: section, kind: { type: "slow", from: "x", to: "y", kmh: 25 }, issuer: "a" })?.kind).toEqual({
+    type: "slow",
+    from: "寺坂",
+    to: "桂",
+    kmh: 25,
+  });
+  expect(parseNoticeInput({ target: train, kind: { type: "slow", from: "寺坂", to: "桂", kmh: 4 }, issuer: "a" })).toBe(null);
+  expect(parseNoticeInput({ target: train, kind: { type: "slow", from: "寺坂", to: "桂", kmh: 25.5 }, issuer: "a" })).toBe(null);
+  expect(parseNoticeInput({ target: train, kind: { type: "hold", station: " 水神 " }, issuer: "a" })?.kind).toEqual({
+    type: "hold",
+    stationId: "水神",
+    station: "水神",
+  });
+  expect(parseNoticeInput({ target: train, kind: { type: "stopChange", station: "水神", stop: "yes" }, issuer: "a" })).toBe(null);
+  expect(parseNoticeInput({ target: train, kind: { type: "stopChange", station: "水神", stop: false }, issuer: "a" })?.kind.type).toBe("stopChange");
+  expect(parseNoticeInput({ target: section, kind: { type: "terminate", station: "水神" }, issuer: "a" })).toBe(null); // 区間あては不可
+  expect(noticeText({ type: "terminate", stationId: "水神", station: "水神" })).toEqual({ title: "行先変更", body: "水神止まり" });
 });
 
 test("通告の作成・受領・取り消し（番号は連番で取り消した番号は再利用なし、受領は列車ごとに冪等）", () => {

@@ -90,8 +90,11 @@ export function checkTextInsets(root: ParentNode = document, tolerancePx = 2): I
 		const unbalanced =
 			hasDirectText(el) &&
 			(Math.abs(gap.top - gap.bottom) > tolerancePx || (checkX && Math.abs(gap.left - gap.right) > tolerancePx));
+		// 横に送る要素（通告の欄など）は、見えていない先の文字が端を越えるため、左右の食い込みは対象外
+		const scrollsX = el.scrollWidth > el.clientWidth && /auto|scroll/.test(cs.overflowX);
 		const intrudes =
-			gap.left < parseFloat(cs.paddingLeft) - tolerancePx || gap.right < parseFloat(cs.paddingRight) - tolerancePx;
+			!scrollsX &&
+			(gap.left < parseFloat(cs.paddingLeft) - tolerancePx || gap.right < parseFloat(cs.paddingRight) - tolerancePx);
 		if (unbalanced || intrudes) {
 			const round = (v: number) => Math.round(v * 10) / 10;
 			issues.push({

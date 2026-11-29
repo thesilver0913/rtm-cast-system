@@ -21,21 +21,35 @@ function parseTarget(t: Record<string, unknown> | undefined): NoticeTarget | nul
 }
 
 function parseKind(k: Record<string, unknown> | undefined): NoticeKind | null {
-  if (k?.type === "trackChange" && text(k.station, 40) && text(k.track, 20))
-    return { type: "trackChange", stationId: k.station.trim(), station: k.station.trim(), track: k.track.trim() };
-  if (k?.type === "other" && text(k.title, 40) && text(k.body, 400)) return { type: "other", title: k.title.trim(), body: k.body.trim() };
+  const station = text(k?.station, 40) ? k.station.trim() : null;
+  switch (k?.type) {
+    case "trackChange":
+      return station && text(k.track, 20) ? { type: "trackChange", stationId: station, station, track: k.track.trim() } : null;
+    case "slow":
+      return text(k.from, 40) && text(k.to, 40) && k.from.trim() !== k.to.trim() && Number.isInteger(k.kmh) && (k.kmh as number) >= 5 && (k.kmh as number) <= 160
+        ? { type: "slow", from: k.from.trim(), to: k.to.trim(), kmh: k.kmh as number }
+        : null;
+    case "hold":
+    case "terminate":
+      return station ? { type: k.type, stationId: station, station } : null;
+    case "stopChange":
+      return station && typeof k.stop === "boolean" ? { type: "stopChange", stationId: station, station, stop: k.stop } : null;
+    case "other":
+      return text(k.title, 40) && text(k.body, 400) ? { type: "other", title: k.title.trim(), body: k.body.trim() } : null;
+  }
   return null;
 }
 
-/** 外部からの入力の検査（信頼境界）。不正なら null。区間の宛先は「その他」のみ（着線変更は列車あて） */
+/** 外部からの入力の検査（信頼境界）。不正なら null。区間の宛先は「その他」と「徐行」のみ（徐行の範囲は宛先の区間） */
 export function parseNoticeInput(body: unknown): NoticeInput | null {
   if (typeof body !== "object" || body === null) return null;
   const b = body as { target?: Record<string, unknown>; kind?: Record<string, unknown>; issuer?: unknown };
   const target = parseTarget(b.target);
   const kind = parseKind(b.kind);
   if (!target || !kind || !text(b.issuer, 40)) return null;
-  if (target.type === "section" && kind.type !== "other") return null;
-  return { target, kind, issuer: b.issuer.trim() };
+  if (target.type === "section" && kind.type !== "other" && kind.type !== "slow") return null;
+  const k = target.type === "section" && kind.type === "slow" ? { ...kind, from: target.from, to: target.to } : kind;
+  return { target, kind: k, issuer: b.issuer.trim() };
 }
 
 /**
@@ -72,18 +86,31 @@ export function cancelServerNotice(list: ServerNotice[], id: string): ServerNoti
 /** 宛先の表示（列車番号、または「起点〜終点」） */
 export const targetText = (t: NoticeTarget): string => (t.type === "train" ? t.trainNo : `${t.from}〜${t.to}`);
 
-/** 通告種別の表示（着線変更は「着変」、その他は件名） */
-export const kindText = (k: NoticeKind): string => (k.type === "trackChange" ? "着変" : k.title);
+/** 通告の件名と本文の表示（運転台のカード・確認ダイアログ、指令の画面の詳細と検索） */
+export function noticeText(k: NoticeKind): { title: string; body: string } {
+  switch (k.type) {
+    case "trackChange":
+      return { title: "着発線変更", body: `${k.station}　${k.track}` };
+    case "slow":
+      return { title: "徐行", body: `${k.from}〜${k.to}　${k.kmh} km/h 以下` };
+    case "hold":
+      return { title: "運転抑止", body: `${k.station}　指示まで停車` };
+    case "stopChange":
+      return { title: k.stop ? "臨時停車" : "臨時通過", body: k.station };
+    case "terminate":
+      return { title: "行先変更", body: `${k.station}止まり` };
+    case "other":
+      return k;
+  }
+}
 
-/** 検索。空白で区切った語のすべてが、指令番号・種別・宛先・通告者・本文（着変は駅と着線）のどれかに含まれる */
+/** 通告種別の表示（指令の一覧。着線変更は「着変」、その他は件名） */
+export const kindText = (k: NoticeKind): string => (k.type === "trackChange" ? "着変" : noticeText(k).title);
+
+/** 検索。空白で区切った語のすべてが、指令番号・種別・宛先・通告者・件名・本文のどれかに含まれる */
 export function matchNotice(n: ServerNotice, query: string): boolean {
-  const hay = [
-    String(n.number),
-    kindText(n.kind),
-    targetText(n.target),
-    n.issuer,
-    n.kind.type === "trackChange" ? `${n.kind.station} ${n.kind.track}` : n.kind.body,
-  ].join(" ");
+  const t = noticeText(n.kind);
+  const hay = [String(n.number), kindText(n.kind), targetText(n.target), n.issuer, t.title, t.body].join(" ");
   return query
     .split(/\s+/)
     .filter(Boolean)

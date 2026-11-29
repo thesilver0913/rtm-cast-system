@@ -1,5 +1,6 @@
 <!-- 通告の受領の確認ダイアログ。「受領」の押下時のみ受領（docs/spec.md 1 章） -->
 <script lang="ts">
+	import { noticeText } from '../core/notice-hub.ts';
 	import type { Notice } from '../core/types.ts';
 
 	let { notice, onack, onclose }: { notice: Notice | null; onack: () => void; onclose: () => void } = $props();
@@ -14,11 +15,8 @@
 <dialog bind:this={dialog} onclose={onclose} aria-labelledby="ack-title">
 	{#if notice}
 		<h2 id="ack-title">第{notice.number}号を受領しますか</h2>
-		{#if notice.kind.type === 'trackChange'}
-			<p class="body">着発線変更 {notice.kind.station} {notice.kind.track}</p>
-		{:else}
-			<p class="body">{notice.kind.title} {notice.kind.body}</p>
-		{/if}
+		{@const t = noticeText(notice.kind)}
+		<p class="body">{t.title} {t.body}</p>
 		<div class="buttons">
 			<button type="button" class="close" onclick={() => dialog.close()}>閉じる</button>
 			<button type="button" class="ack" onclick={onack}>受領</button>

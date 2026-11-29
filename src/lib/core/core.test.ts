@@ -6,6 +6,7 @@ import {
   clockSourceAt,
   CLOCK_STALE_AFTER_MS,
   displayedTrack,
+  effectiveTrip,
   departureStatus,
   distanceToNextStop,
   focusIndex,
@@ -23,13 +24,14 @@ import {
   nextHazardState,
   segmentSeconds,
   sectionSpeedRows,
+  slowLimitStartingBetween,
   sortNotices,
   stopTargetLabel,
   upcomingSpeedLimit,
   validateTimetable,
 } from "./derive.ts";
 import { applyPosition, applyServerNotices, reduceClock, reduceTrip } from "./reduce.ts";
-import type { StopTime, TripState } from "./types.ts";
+import type { Notice, StopTime, TripState } from "./types.ts";
 
 const sample = JSON.parse(readFileSync(new URL("../../../data/sample/trip.json", import.meta.url), "utf8"));
 
@@ -160,28 +162,63 @@ test("キロ程が減る方向の路線でのフォーカス駅の算出", () =>
 
 // --- 着線と通告 -----------------------------------------------------------------
 
-test("通告の非選択時、着線はダイヤの値のまま", () => {
-  const st = initialState();
-  const yokkaichi = st.timetable.stops[1];
-  expect(displayedTrack(yokkaichi, st.notices, null)).toEqual({
-    track: "上本",
-    highlighted: false,
-    noticeId: null,
-  });
-  expect(hasPendingChange(yokkaichi, st.notices)).toBe(true);
+test("未受領の通告は非選択時は反映なし、選択中と受領後は着線を通告の値でハイライト", () => {
+  let st = initialState();
+  const at = (s: TripState) => effectiveTrip(s, s.selectedNoticeId);
+  expect(displayedTrack(at(st).trip.timetable.stops[1], at(st).marks)).toEqual({ track: "上本", highlighted: false });
+  expect(hasPendingChange(st.timetable.stops[1], st.notices)).toBe(true);
+  st = reduceTrip(st, { type: "selectNotice", id: "n-2001" });
+  expect(displayedTrack(at(st).trip.timetable.stops[1], at(st).marks)).toEqual({ track: "下本", highlighted: true });
+  expect(displayedTrack(at(st).trip.timetable.stops[3], at(st).marks).highlighted).toBe(false); // 他の駅は不変
+  st = reduceTrip(reduceTrip(reduceTrip(st, { type: "ackNotice", id: "n-2001" }), { type: "ackConfirmed", id: "n-2001" }), { type: "selectNotice", id: null });
+  expect(displayedTrack(at(st).trip.timetable.stops[1], at(st).marks)).toEqual({ track: "下本", highlighted: true }); // 受領後は常時
+  expect(st.timetable.stops[1].plannedTrack).toBe("上本"); // 元の時刻表は不変
 });
 
-test("通告の選択で、その駅の着線を通告の値でハイライト", () => {
-  const st = reduceTrip(initialState(), { type: "selectNotice", id: "n-2001" });
-  const yokkaichi = st.timetable.stops[1];
-  expect(displayedTrack(yokkaichi, st.notices, st.selectedNoticeId)).toEqual({
-    track: "下本",
-    highlighted: true,
-    noticeId: "n-2001",
+test("受領済みの通告の反映（徐行・抑止・臨時停車・臨時通過・行先変更）と、判定への反映", () => {
+  const n = (id: string, number: number, kind: Notice["kind"], status: Notice["status"] = "acked"): Notice => ({
+    id,
+    number,
+    kind,
+    issuedAt: "2026-06-22T04:00:00.000Z",
+    status,
   });
-  // 他の駅には影響なし
-  const kawarada = st.timetable.stops[3];
-  expect(displayedTrack(kawarada, st.notices, st.selectedNoticeId).highlighted).toBe(false);
+  const base = initialState();
+  const st: TripState = {
+    ...base,
+    notices: [
+      n("a", 1, { type: "slow", from: "四日市", to: "南四日市", kmh: 25 }),
+      n("b", 2, { type: "hold", stationId: "kawarada", station: "河原田" }),
+      n("c", 3, { type: "stopChange", stationId: "minami-yokkaichi", station: "南四日市", stop: false }),
+      n("d", 4, { type: "terminate", stationId: "kawano", station: "河曲" }),
+      n("e", 5, { type: "stopChange", stationId: "yokkaichi", station: "四日市", stop: false }, "unacked"), // 未受領は反映なし
+      n("f", 6, { type: "terminate", stationId: "nowhere", station: "架空" }), // 時刻表にない駅は無視
+    ],
+  };
+  const { trip, marks } = effectiveTrip(st);
+  expect(trip.timetable.stops.map((s) => `${s.id}:${s.kind}`)).toEqual([
+    "tomidahama:pass",
+    "yokkaichi:stop",
+    "minami-yokkaichi:pass",
+    "kawarada:stop",
+    "kawano:stop",
+  ]);
+  expect(trip.timetable.stops[2]).toMatchObject({ arrival: null, departure: 49590 });
+  expect(trip.timetable.stops[4]).toMatchObject({ arrival: 50040, departure: null });
+  expect(trip.train.destination).toBe("河曲");
+  expect(trip.master.speedLimits.at(-1)).toEqual({ kind: "restriction", fromKilopost: 14000, toKilopost: 16800, kmh: 25, temporary: true });
+  expect(marks).toEqual({ kawarada: { hold: true }, "minami-yokkaichi": { kind: true }, kawano: { terminal: true } });
+  // 始発・終着の臨時停車・通過は対象外
+  const stop = effectiveTrip({ ...base, notices: [n("g", 1, { type: "stopChange", stationId: "tomidahama", station: "富田浜", stop: true })] });
+  expect(stop.trip.timetable.stops[0]).toMatchObject({ kind: "pass" });
+  // 判定にも反映: 臨時通過の南四日市を飛ばし、次の停車駅は河原田
+  expect(nextStopIndex(trip.timetable, 15000)).toBe(3);
+  expect(effectiveTrip(st).trip).not.toBe(st);
+  expect(effectiveTrip(base).trip).toBe(base); // 反映なしは同一参照
+  // レーンの帯: 徐行（14000〜16800）は富田浜〜四日市の間に始まり、四日市〜南四日市の間には始まらない
+  const limits = trip.master.speedLimits;
+  expect(slowLimitStartingBetween(trip.timetable, limits, 8200, 14000)?.kmh).toBe(25);
+  expect(slowLimitStartingBetween(trip.timetable, limits, 14000, 16800)).toBe(null);
 });
 
 test("通告の並びは未受領が先頭", () => {

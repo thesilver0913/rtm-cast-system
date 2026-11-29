@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import { noticeText } from '../core/notice-hub.ts';
 	import { clockSourceAt, sortNotices } from '../core/derive.ts';
 	import type { Notice, TripState } from '../core/types.ts';
 
@@ -44,8 +45,7 @@
 		if (!kind && dialog.open) dialog.close();
 	});
 
-	const noticeText = (n: Notice) =>
-		n.kind.type === 'trackChange' ? `着発線変更 ${n.kind.station} ${n.kind.track}` : `${n.kind.title} ${n.kind.body}`;
+	const text = (n: Notice) => `${noticeText(n.kind).title} ${noticeText(n.kind).body}`;
 	// 時計の取得元は開いた時点の値（状態のダイアログは短時間の確認用）
 	const clockText = $derived(
 		clockSourceAt(trip.clock, Date.now()) === 'server' ? 'サーバーと同期' : '端末時計（サーバーと未同期）'
@@ -68,7 +68,7 @@
 						<li>
 							<button type="button" class="row" class:selected={n.id === trip.selectedNoticeId} onclick={act(() => ontapnotice(n))}>
 								<span class="main">第{n.number}号　{STATUS[n.status]}</span>
-								<span class="sub">{noticeText(n)}</span>
+								<span class="sub">{text(n)}</span>
 							</button>
 						</li>
 					{/each}

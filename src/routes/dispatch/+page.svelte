@@ -90,7 +90,7 @@
 	const stationsOf = (trainNo: string): string[] => {
 		const key = keys.get(trainNo);
 		const tt = key ? route?.train(key)?.timetable : null;
-		return tt ? tt.stops.filter((s) => s.kind === 'stop').map((s) => s.station) : allStations;
+		return tt ? tt.stops.map((s) => s.station) : allStations;
 	};
 
 	/** 宛先ごとに 1 件ずつ作成（指令番号は連番）。途中の失敗では、作成済みの宛先と未作成の宛先を示して中断 */

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatClockParts, type DisplayedTrack } from '../core/derive.ts';
+	import { formatClockParts, markTags, type DisplayedTrack, type StopMark } from '../core/derive.ts';
 	import type { StopPosition, StopTime } from '../core/types.ts';
 
 	let {
@@ -8,7 +8,8 @@
 		track,
 		target,
 		stopped = false,
-		status
+		status,
+		mark
 	}: {
 		stop: StopTime;
 		focused: boolean;
@@ -18,7 +19,11 @@
 		stopped?: boolean;
 		/** 停車中の補助の文言（発車の秒読み・定刻・遅延。departureStatus） */
 		status?: string;
+		/** 通告による変更の印（抑止・臨時停車・臨時通過・行先変更） */
+		mark?: StopMark;
 	} = $props();
+
+	const tags = $derived(markTags(mark, stop.kind));
 
 	const POSITION: Record<StopPosition, string> = { all: '全車', front: '前寄', rear: '後寄' };
 	// フォーカス駅の駅名の文字の大きさ。駅名以外（停チップ・着線・菱形・間隔）の幅を除いた残りに、
@@ -86,6 +91,11 @@
 				<span class="label">{POSITION[stop.stopPosition]}</span>
 			</span>
 		{/if}
+	{/if}
+	{#if tags.length}
+		<span class="tags">
+			{#each tags as t (t.text)}<span class="tag" class:alert={t.alert}>{t.text}</span>{/each}
+		</span>
 	{/if}
 </article>
 
@@ -167,10 +177,11 @@
 		border-color: var(--color-gray);
 		animation: none;
 	}
-	/* 停車中は駅名の横に発時刻、下段に秒読み */
+	/* 停車中は駅名の横に発時刻、下段に秒読み。発光なし（実機の観察） */
 	.card.focused.stopped {
 		grid-template-columns: auto 1fr;
 		align-content: center;
+		animation: none;
 	}
 	.stopped .arrival {
 		grid-column: auto;
@@ -254,6 +265,31 @@
 	.stop-position path {
 		stroke: var(--color-orange);
 		stroke-width: 1.5;
+	}
+	/* 通告による変更の印。小さいカードは右端、フォーカスのカードは最下段 */
+	.tags {
+		grid-column: 3;
+		justify-self: end;
+		display: flex;
+		gap: 8px;
+	}
+	.focused .tags {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+	.tag {
+		padding: 8px 10px;
+		border-radius: 6px;
+		text-box: trim-both cap alphabetic;
+		background: var(--color-blue);
+		font-size: 20px;
+		font-weight: 700;
+	}
+	.focused .tag {
+		font-size: 24px;
+	}
+	.tag.alert {
+		background: var(--color-red);
 	}
 	.label {
 		writing-mode: vertical-rl;

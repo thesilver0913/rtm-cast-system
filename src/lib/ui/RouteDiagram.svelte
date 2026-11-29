@@ -30,16 +30,23 @@
 			}))
 			.filter((r) => r.bottom > 0 && r.top < height)
 	);
-	// 駅名は 1 字ずつ配置し、枠の長さいっぱいに等間隔で分散（字の形は変形しない）
+	// 駅名は 1 字ずつ縦に詰めて、枠の中央に配置（実機の観察）
 	const NAME_FS = 17;
 	const NAME_PAD = 8;
+	const NAME_STEP = NAME_FS + 2;
 	const nameChars = (name: string, top: number, bottom: number) => {
 		const chars = [...name];
-		const span = bottom - top - NAME_PAD * 2 - NAME_FS;
-		const step = chars.length > 1 ? span / (chars.length - 1) : 0;
-		const first = chars.length > 1 ? top + NAME_PAD + NAME_FS / 2 : (top + bottom) / 2;
-		return chars.map((c, i) => ({ c, y: first + step * i }));
+		const first = (top + bottom) / 2 - (NAME_STEP * (chars.length - 1)) / 2;
+		return chars.map((c, i) => ({ c, y: first + NAME_STEP * i }));
 	};
+	// 臨時の速度制限（徐行）の区間。線路の上に黄色の帯（実機の観察）
+	const slows = $derived(
+		trip.master.speedLimits
+			.filter((l) => l.kind === 'restriction' && l.temporary)
+			.map((l) => ({ l, a: y(l.fromKilopost), b: y(l.toKilopost) }))
+			.map(({ l, a, b }) => ({ l, top: Math.max(Math.min(a, b), 0), bottom: Math.min(Math.max(a, b), height) }))
+			.filter((r) => r.bottom > r.top)
+	);
 	// 場内信号機（自前マスタ）は「場」付き。WebCTC の信号機（種別なし）は記号のみで、自車の進行方向を向くもの
 	const homes = $derived(trip.master.signals.filter((s) => s.kind === 'home' && visible(s.kilopost)));
 	const others = $derived(
@@ -51,15 +58,19 @@
 
 <div class="diagram" bind:clientHeight={height}>
 	<svg width="100%" height={height} aria-label="線路の略図">
+		{#each slows as { l, top, bottom } (l.fromKilopost + '-' + l.toKilopost + '-' + l.kmh)}
+			<rect class="slow" x="29" y={top} width="20" height={bottom - top} aria-label="徐行 {l.kmh} キロ" />
+		{/each}
 		<line class="rail" x1="50%" y1="0" x2="50%" y2={height} />
 		<line class="rail-ties" x1="50%" y1="0" x2="50%" y2={height} />
 		{#each stations as { s, top, bottom } (s.id)}
 			<g aria-label="{s.station}駅">
-				<rect class="station" x="26" y={top} width="26" height={bottom - top} rx="8" />
+				<!-- 時刻表の駅カードと同じ面と枠（停車駅は青、通過駅は灰） -->
+				<rect class="station {s.kind}" x="26" y={top} width="26" height={bottom - top} rx="8" />
 				<!-- 枠に収まらない駅名は非表示（駅の範囲の設定が短い場合） -->
-				{#if bottom - top >= [...s.station].length * NAME_FS + NAME_PAD * 2}
+				{#if bottom - top >= [...s.station].length * NAME_STEP + NAME_PAD * 2}
 					{#each nameChars(s.station, top, bottom) as { c, y: cy }, i (i)}
-						<text class="station-name" x="39" y={cy} font-size={NAME_FS}>{c}</text>
+						<text class="station-name {s.kind}" x="39" y={cy} font-size={NAME_FS}>{c}</text>
 					{/each}
 				{/if}
 			</g>
@@ -95,6 +106,9 @@
 	svg {
 		display: block;
 	}
+	.slow {
+		fill: var(--color-yellow);
+	}
 	.rail {
 		stroke: var(--color-gray);
 		stroke-width: 7;
@@ -104,10 +118,16 @@
 		stroke-width: 2.5;
 		stroke-dasharray: 11 20;
 	}
-		.station {
-		fill: var(--color-bg);
-		stroke: var(--color-text);
+	.station {
+		fill: var(--color-surface-1);
+		stroke: var(--color-blue);
 		stroke-width: 2;
+	}
+	.station.pass {
+		stroke: var(--color-gray);
+	}
+	.station-name.pass {
+		fill: var(--color-text-secondary);
 	}
 	.station-name {
 		fill: var(--color-text);

@@ -4,7 +4,7 @@
 	訂正は取り消しと新規作成で代替
 -->
 <script lang="ts">
-	import { targetText } from '../core/notice-hub.ts';
+	import { noticeText, targetText } from '../core/notice-hub.ts';
 	import type { ServerNotice } from '../core/types.ts';
 
 	let {
@@ -56,8 +56,9 @@
 				<div><dt>通告種別</dt><dd>着発線変更</dd></div>
 				<div><dt>駅・着線</dt><dd>{notice.kind.station}　{notice.kind.track}</dd></div>
 			{:else}
-				<div><dt>件名</dt><dd>{notice.kind.title}</dd></div>
-				<div><dt>本文</dt><dd class="body">{notice.kind.body}</dd></div>
+				{@const t = noticeText(notice.kind)}
+				<div><dt>件名</dt><dd>{t.title}</dd></div>
+				<div><dt>本文</dt><dd class="body">{t.body}</dd></div>
 			{/if}
 			<div><dt>通告者</dt><dd>{notice.issuer}</dd></div>
 			<div><dt>作成</dt><dd>{time(notice.issuedAt)}</dd></div>

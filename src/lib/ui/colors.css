@@ -13,6 +13,7 @@
 	--color-blue: #0a6fe0; /* 主操作・停車・選択 */
 	--color-red: #d0021b; /* 未受領（要対応）、番線の菱形の縁 */
 	--color-orange: #ff9f0a; /* 補助属性（停止位置） */
+	--color-yellow: #f5c400; /* 徐行（臨時の速度制限）の帯・円・通告カードの枠。黒い文字 */
 	/* 白基調の画面（スタフ・指令）。白地は --color-text、黒い文字は --color-bg */
 	--color-ink-secondary: #555555; /* 白地の補助の文字（表の見出し、件数） */
 	--color-staff-name: #fbd3df; /* スタフの停車駅の停車場名の地（桃色） */
