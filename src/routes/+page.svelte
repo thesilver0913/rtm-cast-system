@@ -30,6 +30,14 @@
 	let store = $state.raw<TripStore | null>(null);
 	let current = $state<{ work: string; train: string } | null>(null);
 	let picking = $state(true);
+	// 行路の選択の「いまから」の基準の時刻。選択の画面の表示中のみ 15 秒ごとに更新
+	let nowMs = $state(Date.now());
+	$effect(() => {
+		if (!picking) return;
+		nowMs = Date.now();
+		const t = setInterval(() => (nowMs = Date.now()), 15000);
+		return () => clearInterval(t);
+	});
 
 	let liveOn = $state(new URLSearchParams(globalThis.location?.search).get('live') !== 'off');
 	const live = webctcLiveSource();
@@ -196,7 +204,7 @@
 {:else if !route}
 	<p class="message">マスタを読み込み中</p>
 {:else if picking || !store}
-	<WorkPicker works={route.works} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
+	<WorkPicker works={route.works} nowSec={secondsOfDayAt(store ? correctedNowMs(store.state.clock, nowMs) : nowMs)} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
 {:else}
 	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} {autoOn} onautotoggle={() => (autoOn = !autoOn)} onstaff={() => (staff = true)} />
 	{#if staff}

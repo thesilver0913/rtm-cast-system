@@ -515,3 +515,12 @@ export function effectiveTrip(state: TripState, previewId: string | null = null)
     marks,
   };
 }
+
+/** 現在時刻以降に始発を出る列車を、発時刻の早い順に返却（行路の選択の「いまから」）。
+ * 発時刻は 24 時超を許容するため、24 時を引いた値が現在時刻以降なら翌 0 時以降の発として扱う */
+export function departingAfter<T extends { departure: SecondsOfDay | null }>(trains: T[], nowSec: SecondsOfDay): T[] {
+  const wait = (d: number) => (d - 86400 >= nowSec ? d - 86400 : d) - nowSec;
+  return trains
+    .filter((t) => t.departure !== null && (t.departure >= nowSec || t.departure - 86400 >= nowSec))
+    .sort((a, b) => wait(a.departure!) - wait(b.departure!));
+}

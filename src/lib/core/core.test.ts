@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
+  departingAfter,
   clockSourceAt,
   CLOCK_STALE_AFTER_MS,
   displayedTrack,
@@ -429,4 +430,12 @@ test("座標からキロ程への変換（最寄りの区間に射影して内�
   expect(kilopostFromPos(anchors, -1630 - 4, -1428 - 400)!.kilopost).toBeLessThan(3300); // 手前の端の外（車庫）
   expect(kilopostFromPos(anchors, -1400, -1000)).toBe(null); // 線路から 200 m の離隔
   expect(kilopostFromPos([anchors[0]], -1587, -597)).toBe(null); // 基準点が 1 つでは決定不可
+});
+
+test("いまから: 現在時刻以降の始発を発時刻の順に。発時刻なしと発車済みは除外、24 時超は 0 時以降の発", () => {
+  const t = (key: string, departure: number | null) => ({ key, departure });
+  const trains = [t("a", 36000), t("b", 30000), t("c", null), t("d", 33000), t("e", 88200)];
+  expect(departingAfter(trains, 32000).map((x) => x.key)).toEqual(["d", "a", "e"]);
+  // 0 時 30 分: 24 時 30 分（88200）発は 0 時 30 分発として先頭、日中の列車はその後
+  expect(departingAfter(trains, 1800).map((x) => x.key)).toEqual(["e", "b", "d", "a"]);
 });

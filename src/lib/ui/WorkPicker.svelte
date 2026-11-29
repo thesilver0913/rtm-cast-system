@@ -1,25 +1,35 @@
 <!--
 	行路の選択（spec 3.1）。行路の選択でその行路の列車の一覧へ、列車の選択で運転の画面へ移行。
 	行路の一覧の上の検索欄で、列車番号からの逆引き（部分一致。全角・小文字も可）。結果の選択で運転の画面へ直行。
+	「いまから」の欄は、現在時刻以降に始発を出る列車を発時刻の順に一覧（要望による追加）。選択で運転の画面へ直行。
 	WebCTC との照合（自車の特定・折り返しの自動切り替え）はルート側（M5）。
 -->
 <script lang="ts">
-	import { formatClockParts } from '../core/derive.ts';
+	import { departingAfter, formatClockParts } from '../core/derive.ts';
 	import type { WorkSummary } from '../adapters/master-source.ts';
+	import { checkTextInsets } from './text-inset.ts';
 
 	let {
 		works,
+		nowSec,
 		current,
 		onpick,
 		oncancel
 	}: {
 		works: WorkSummary[];
+		/** 現在時刻（0 時からの秒。ルートが時計の補正後の値を供給） */
+		nowSec: number;
 		/** 運転中の行路と列車（再選択時）。初回は null */
 		current: { work: string; train: string } | null;
 		onpick: (work: WorkSummary, trainKey: string) => void;
 		/** 再選択を中止して運転の画面へ復帰。初回はなし */
 		oncancel?: () => void;
 	} = $props();
+
+	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
+	$effect(() => {
+		if (import.meta.env.DEV || import.meta.env.MODE === 'demo') Object.assign(globalThis, { __checkTextInsets: checkTextInsets });
+	});
 
 	let opened = $state<string | null>(null);
 	$effect.pre(() => {
@@ -37,6 +47,15 @@
 			.sort((a, b) => a.t.trainNo.localeCompare(b.t.trainNo, 'ja', { numeric: true }));
 	});
 
+	// 行路の一覧と「いまから」の切り替え（画面だけの一時状態）
+	let soon = $state(false);
+	const upcoming = $derived(
+		departingAfter(
+			works.flatMap((w) => w.trains.map((t) => ({ w, t, departure: t.departure }))),
+			nowSec
+		)
+	);
+
 	const time = (sec: number | null) => (sec === null ? '' : formatClockParts(sec).hm);
 	const span = (w: WorkSummary) => `${w.trains[0].origin} 〜 ${w.trains.at(-1)!.destination}`;
 </script>
@@ -53,6 +72,10 @@
 	</header>
 
 	{#if !work}
+		<div class="tabs" role="group" aria-label="一覧の切り替え">
+			<button type="button" class="tab" aria-pressed={!soon} onclick={() => (soon = false)}>行路</button>
+			<button type="button" class="tab" aria-pressed={soon} onclick={() => (soon = true)}>いまから</button>
+		</div>
 		<input class="search" type="search" bind:value={query} placeholder="列車番号で検索" aria-label="列車番号で検索" autocomplete="off" />
 	{/if}
 
@@ -78,6 +101,18 @@
 						<span class="sub">{time(t.departure)} 発　{t.origin} 〜 {t.destination}</span>
 					</button>
 				</li>
+			{/each}
+		{:else if soon}
+			{#each upcoming as { w, t } (t.key)}
+				{@const here = current?.work === w.name && current.train === t.key}
+				<li>
+					<button type="button" class="row" class:here aria-current={here} onclick={() => onpick(w, t.key)}>
+						<span class="name">{time(t.departure)} 発　{t.trainNo}　<small>{w.name}</small></span>
+						<span class="sub">{t.origin} 〜 {t.destination}</span>
+					</button>
+				</li>
+			{:else}
+				<li><p class="empty">これから始発を出る列車なし</p></li>
 			{/each}
 		{:else}
 			{#each works as w (w.name)}
@@ -125,6 +160,26 @@
 	}
 	.cancel {
 		margin-left: auto;
+	}
+	.tabs {
+		display: flex;
+		gap: 10px;
+		margin: 0 24px 16px;
+	}
+	.tab {
+		flex: 1;
+		height: 48px;
+		text-box: trim-both cap alphabetic;
+		border: 3px solid transparent;
+		border-radius: 10px;
+		background: var(--color-surface-2);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 17px;
+		font-weight: 600;
+	}
+	.tab[aria-pressed='true'] {
+		border-color: var(--color-blue);
 	}
 	.search {
 		margin: 0 24px 16px;
