@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { kilopostFromPos } from "../core/derive.ts";
 import { buildRouteMaster, MASTER_FILES, type MasterTexts } from "./master-source.ts";
-import { anchorsFrom, decideLive, summarizeFormations, type FormationSummary, type WebctcTrain } from "./webctc.ts";
+import { anchorsFrom, decideLive, signalsFrom, summarizeFormations, type FormationSummary, type WebctcTrain } from "./webctc.ts";
 
 const read = (f: string) => readFileSync(new URL(`../../../static/master/${f}`, import.meta.url), "utf8");
 const route = buildRouteMaster(Object.fromEntries(Object.entries(MASTER_FILES).map(([k, f]) => [k, read(f)])) as MasterTexts);
@@ -71,4 +71,25 @@ test("追跡中の編成: 名前が次の列車番号なら切り替え、別の
   expect(decideLive([f("1", "0314")], s)).toMatchObject({ status: { kind: "ok" }, switchToNext: true, lock: "1" });
   expect(decideLive([f("1", "7003")], s)).toMatchObject({ status: { kind: "mismatch", webctc: "7003" }, lock: "1" });
   expect(decideLive([], s)).toMatchObject({ status: { kind: "notFound" }, lock: null });
+});
+
+test("信号機は本線の機種のみ、キロ程と対象の進行方向へ変換（重複は集約）", () => {
+  // キロ程は +z 方向へ増加
+  const anchors = [{ kilopost: 0, x: 0, z: 0 }, { kilopost: 1000, x: 0, z: 1000 }];
+  const sig = (z: number, rotation: number, modelName = "USSignal_T4B") => ({ pos: { x: 3, y: 0, z }, rotation, modelName });
+  const out = signalsFrom(
+    [
+      sig(200, 180), // -z を向く → +z（キロ程の増加）へ進む列車が対象
+      sig(203, 180), // 同じ位置・同じ向きの重複
+      sig(300, 0), // +z を向く → キロ程の減少方向が対象
+      sig(400, 90), // 線路と直交
+      sig(500, 180, "DeterrenceSign1"), // 標識
+      sig(600, 180, "USSignal_RP_G"), // 中継信号
+    ],
+    anchors,
+  );
+  expect(out).toEqual([
+    { kind: "unknown", kilopost: 200, stationId: "", facing: 1 },
+    { kind: "unknown", kilopost: 300, stationId: "", facing: -1 },
+  ]);
 });

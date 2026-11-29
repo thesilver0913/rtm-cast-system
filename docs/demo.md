@@ -7,6 +7,8 @@
 - 画面: `npm run build:demo`（`vite build --mode demo`）の静的ファイル（`build/`）。Workers の静的アセットで配信。
 - `/api/*`: Worker（`worker/demo.ts`）が WebCTC へ中継（同一オリジン化。GET のみ）。
 - WebCTC の URL: Worker の secret `WEBCTC_URL`。リポジトリには不掲載。
+- `/notices*`: 通告の受け渡し（指令の画面 `/dispatch` と運転台）。Worker の Durable Object（`NoticeHub`）に全件を保管。
+- 指令の合言葉: Worker の secret `DISPATCH_TOKEN`。リポジトリには不掲載。
 - 設定: `wrangler.jsonc`（Worker 名 `rtm-cast-demo`）。
 
 ## 初回の準備
@@ -14,6 +16,11 @@
 1. Cloudflare へのログイン: `npx wrangler login`（ブラウザで許可）。
 2. デプロイ: `npm run deploy:demo`。表示される `https://rtm-cast-demo.<サブドメイン>.workers.dev` がデモの URL。
 3. WebCTC の URL の登録: `npx wrangler secret put WEBCTC_URL`（入力を求められたら URL を貼り付け）。
+4. 指令の合言葉の登録: `npx wrangler secret put DISPATCH_TOKEN`。指令の画面は `https://rtm-cast-demo.<サブドメイン>.workers.dev/dispatch`。
+
+## 手元での通告の確認
+
+開発サーバー（`npm run dev`）は `/notices` を手元の Worker（ポート 8787）へ中継します。`.dev.vars.example` を `.dev.vars` に写して合言葉を書き、`npx wrangler dev --port 8787` を並行して起動します。
 
 ## 更新
 

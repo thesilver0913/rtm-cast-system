@@ -40,7 +40,13 @@
 		const first = chars.length > 1 ? top + NAME_PAD + NAME_FS / 2 : (top + bottom) / 2;
 		return chars.map((c, i) => ({ c, y: first + step * i }));
 	};
+	// 場内信号機（自前マスタ）は「場」付き。WebCTC の信号機（種別なし）は記号のみで、自車の進行方向を向くもの
 	const homes = $derived(trip.master.signals.filter((s) => s.kind === 'home' && visible(s.kilopost)));
+	const others = $derived(
+		trip.master.signals.filter(
+			(s) => s.kind === 'unknown' && (s.facing === undefined || s.facing === dir) && visible(s.kilopost)
+		)
+	);
 </script>
 
 <div class="diagram" bind:clientHeight={height}>
@@ -56,6 +62,12 @@
 						<text class="station-name" x="39" y={cy} font-size={NAME_FS}>{c}</text>
 					{/each}
 				{/if}
+			</g>
+		{/each}
+		{#each others as s (s.kilopost)}
+			<g transform="translate(13 {y(s.kilopost)})" aria-label="信号機">
+				<circle class="signal" cx="0" cy="-14" r="8" />
+				<line class="signal" x1="0" y1="-6" x2="0" y2="6" />
 			</g>
 		{/each}
 		{#each homes as s (s.stationId + s.kilopost)}

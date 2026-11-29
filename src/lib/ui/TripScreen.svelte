@@ -19,6 +19,7 @@
 	// liveMessage: WebCTC との照合の問題（列車なし・食い違いなど）。押下で onlive
 	// liveText・liveOn・onlivetoggle: 状態と設定のダイアログでの WebCTC の表示と切り替え
 	// autoOn・onautotoggle: 設定のダイアログでの自動送り（発車の自動記録）の切り替え
+	// onstaff: 行先の左のボタンの押下（スタフの表示）
 	let {
 		store,
 		ontrain,
@@ -28,7 +29,8 @@
 		liveOn = false,
 		onlivetoggle,
 		autoOn = false,
-		onautotoggle
+		onautotoggle,
+		onstaff
 	}: {
 		store: TripStore;
 		ontrain?: () => void;
@@ -39,6 +41,7 @@
 		onlivetoggle?: () => void;
 		autoOn?: boolean;
 		onautotoggle?: () => void;
+		onstaff?: () => void;
 	} = $props();
 
 	// 開発時とデモ版のみ、コンソールから位置や時計を送出して再描画を確認可能に
@@ -81,7 +84,7 @@
 <main class="screen">
 	<HeaderBar train={trip.train} {speeds} {ontrain} onmenu={(k) => (menu = k)} />
 	<NoticeStrip notices={trip.notices} selectedNoticeId={trip.selectedNoticeId} ontap={tapNotice} />
-	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} />
+	<ContextBar destination={trip.train.destination} hazard={trip.hazard} position={trip.position} {onstaff} />
 	<div class="area">
 		<div class="strip"><TimetableStrip timetable={trip.timetable} {focus} /></div>
 		<div class="lane">

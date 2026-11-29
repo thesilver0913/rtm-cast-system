@@ -33,6 +33,22 @@ const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-text', 'color-blue', TEXT],
 	['color-text', 'color-red', TEXT],
 	['color-bg', 'color-orange', TEXT],
+	// 白基調の画面（スタフの停車場名・見出し、指令の画面の地・偶数行・左の帯・件数）。白地に黒は「標識」と同じ組み合わせ
+	['color-bg', 'color-staff-name', MAIN],
+	['color-ink-secondary', 'color-text', TEXT],
+	['color-ink-secondary', 'color-dispatch-bg', TEXT],
+	['color-bg', 'color-dispatch-bg', MAIN],
+	['color-bg', 'color-dispatch-row', MAIN],
+	['color-text', 'color-dispatch-side', MAIN],
+	// 指令の一覧の状態の印（未受領の赤、受領済みの緑の円に白の印）。偶数行の地でも 3:1
+	['color-red', 'color-dispatch-row', LARGE],
+	['color-green', 'color-dispatch-row', LARGE],
+	['color-text', 'color-green', LARGE],
+	['color-blue', 'color-dispatch-bg', LARGE],
+	// 指令の画面の文言（無効なボタンの文字、誤りの赤い文字）
+	['color-ink-secondary', 'color-dispatch-row', TEXT],
+	['color-red', 'color-dispatch-bg', TEXT],
+	['color-red', 'color-text', TEXT],
 	// 標識（白地に黒の数字、赤縁の白い菱形）
 	['color-bg', 'color-text', MAIN],
 	['color-red', 'color-text', LARGE]

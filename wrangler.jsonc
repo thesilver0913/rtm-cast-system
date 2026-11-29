@@ -5,6 +5,11 @@
 	"compatibility_date": "2026-11-01",
 	"assets": {
 		"directory": "./build",
-		"run_worker_first": ["/api/*"]
-	}
+		"run_worker_first": ["/api/*", "/notices", "/notices/*"]
+	},
+	// 通告の受け渡しの保管（worker/demo.ts の NoticeHub）
+	"durable_objects": {
+		"bindings": [{ "name": "NOTICES", "class_name": "NoticeHub" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["NoticeHub"] }]
 }

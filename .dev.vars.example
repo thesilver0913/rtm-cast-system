@@ -1,0 +1,2 @@
+# wrangler dev（手元の Worker）の secret。.dev.vars に写して書く
+DISPATCH_TOKEN=合言葉

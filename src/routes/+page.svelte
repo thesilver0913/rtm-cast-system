@@ -6,11 +6,22 @@
 	停車は WebCTC の速度の変化から常に自動で記録。発車は自動送り（既定）なら自動、手動送りなら「次へ」で記録（autoRunCommand）。
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { driverNoticeSource } from '#lib/adapters/notice-source.ts';
 	import { httpMasterSource, tripStateOf, type RouteMaster, type WorkSummary } from '#lib/adapters/master-source.ts';
-	import { anchorsFrom, decideLive, webctcLiveSource, type FormationSummary, type LiveStatus } from '#lib/adapters/webctc.ts';
+	import {
+		anchorsFrom,
+		decideLive,
+		signalsFrom,
+		webctcLiveSource,
+		type FormationSummary,
+		type LiveStatus
+	} from '#lib/adapters/webctc.ts';
+	import type { Signal } from '#lib/core/types.ts';
 	import { autoRunCommand, correctedNowMs, kilopostFromPos, secondsOfDayAt, type KilopostAnchor } from '#lib/core/derive.ts';
 	import { TripStore } from '#lib/state/trip.svelte.ts';
 	import FormationDialog from '#lib/ui/FormationDialog.svelte';
+	import StaffScreen from '#lib/ui/StaffScreen.svelte';
 	import TripScreen from '#lib/ui/TripScreen.svelte';
 	import WorkPicker from '#lib/ui/WorkPicker.svelte';
 
@@ -23,10 +34,14 @@
 	let liveOn = $state(new URLSearchParams(globalThis.location?.search).get('live') !== 'off');
 	const live = webctcLiveSource();
 	let anchors: KilopostAnchor[] = [];
+	/** WebCTC の信号機（種別なし）。自前マスタの信号に追加して表示 */
+	let liveSignals = $state.raw<Signal[]>([]);
 	let lock: string | null = null;
 	let liveStatus = $state.raw<LiveStatus | null>(null);
 	let choosing = $state(false);
 	let autoOn = $state(true);
+	// スタフの表示（行先の左のボタンで開き、× で閉じる。運転の画面の上に重ねて表示）
+	let staff = $state(false);
 	/** 前回の速度(km/h)。停止・動き出しの瞬間の判定用。自車の不明時と列車の切り替え時は null */
 	let prevKmh: number | null = null;
 
@@ -38,14 +53,26 @@
 			}, (e) => (failure = e instanceof Error ? e.message : String(e)));
 	});
 
-	// WayPoint（キロ程の基準点）は WebCTC の使用時に一度だけ取得
+	// WayPoint（キロ程の基準点）と信号機は WebCTC の使用時に一度だけ取得
 	$effect(() => {
 		const r = route;
 		if (!liveOn || !r || anchors.length) return;
 		live.waypoints().then(
-			(w) => (anchors = anchorsFrom(r.master.stations, w)),
+			(w) => {
+				anchors = anchorsFrom(r.master.stations, w);
+				// 信号機の取得の失敗は表示しないだけ（位置の取得は継続）
+				live.signals().then((s) => (liveSignals = signalsFrom(s, anchors)), (e) => console.warn('信号機の取得不可', e));
+			},
 			(e) => (liveStatus = { kind: 'error', message: String(e) })
 		);
+	});
+
+	// 信号機の取得時と列車の切り替え時に、自前マスタの信号へ追加。WebCTC の不使用時は自前マスタのみ
+	// （更新は状態の読み書きを伴うため untrack。依存は route・store・liveOn・liveSignals のみ）
+	$effect(() => {
+		const signals = route ? [...route.master.signals, ...(liveOn ? liveSignals : [])] : null;
+		const s = store;
+		if (signals && s) untrack(() => s.updateSignals(signals));
 	});
 
 	// 運転の画面の表示中のみ WebCTC を監視
@@ -55,6 +82,21 @@
 			liveStatus = { kind: 'error', message };
 			lost();
 		});
+	});
+
+	// 通告: 運転の画面の表示中、自車の列車番号あてをバックエンドから購読（取得の失敗は表示せず継続）
+	const notices = driverNoticeSource();
+	const trainNo = $derived(store?.state.timetable.trainNo);
+	$effect(() => {
+		const s = store;
+		const no = trainNo;
+		if (!s || !no || picking) return;
+		return notices.watch(no, s.updateNotices, (m) => console.debug('通告の取得不可', m));
+	});
+	// 確認ダイアログで受領した通告（送信中）を送信
+	const acking = $derived(store?.state.notices.filter((n) => n.status === 'acking').map((n) => n.id) ?? []);
+	$effect(() => {
+		for (const id of acking) notices.ack(id);
 	});
 
 	function lost() {
@@ -135,6 +177,13 @@
 		lock = null;
 	}
 
+	// スタフの行路番号（「行路 - 順番」）
+	const staffWork = $derived.by(() => {
+		const w = route?.works.find((x) => x.name === current?.work);
+		const i = w ? w.trains.findIndex((t) => t.key === current?.train) : -1;
+		return w && i >= 0 ? `${w.name} - ${i + 1}` : '';
+	});
+
 	function onlive() {
 		if (liveStatus?.kind === 'ambiguous') choosing = true;
 		else if (liveStatus?.kind === 'notFound' || liveStatus?.kind === 'mismatch') picking = true;
@@ -148,7 +197,10 @@
 {:else if picking || !store}
 	<WorkPicker works={route.works} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
 {:else}
-	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} {autoOn} onautotoggle={() => (autoOn = !autoOn)} />
+	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} {autoOn} onautotoggle={() => (autoOn = !autoOn)} onstaff={() => (staff = true)} />
+	{#if staff}
+		<StaffScreen trip={store.state} work={staffWork} onclose={() => (staff = false)} />
+	{/if}
 	<FormationDialog
 		trainNo={store.state.train.trainNo}
 		candidates={choosing && liveStatus?.kind === 'ambiguous' ? liveStatus.candidates : []}

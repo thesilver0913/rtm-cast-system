@@ -3,7 +3,7 @@
 // 状態遷移の図は docs/spec.md の「状態遷移」。
 
 import { isApproaching, nextStopIndex, nextHazardState } from "./derive.ts";
-import type { Actual, ClockState, Command, Notice, NoticeStatus, Position, TripState } from "./types.ts";
+import type { Actual, ClockState, Command, Notice, NoticeStatus, Position, ServerNotice, TripState } from "./types.ts";
 
 /** 状態不変のコマンドは、元の state をそのまま返却（同一参照） */
 export function reduceTrip(state: TripState, cmd: Command): TripState {
@@ -77,6 +77,28 @@ export function applyPosition(state: TripState, position: Position): TripState {
   return next.phase === "running" && isApproaching(next.timetable, position.kilopost, next.actuals)
     ? reduceTrip(next, { type: "approach" })
     : next;
+}
+
+/**
+ * バックエンドの通告の一覧（自車の列車番号あて）の反映。状態はサーバーの受領の確定を優先し、
+ * 未確定でも送信待ち（pending）か端末で受領済みの操作中なら送信中。サーバーにない通告（取り消し）は除去し、選択も解除。
+ * 変化がなければ状態は不変
+ */
+export function applyServerNotices(state: TripState, server: ServerNotice[], pending: string[]): TripState {
+  const notices: Notice[] = server.map((s) => ({
+    id: s.id,
+    number: s.number,
+    kind: s.kind,
+    issuedAt: s.issuedAt,
+    status: s.ackedAt
+      ? "acked"
+      : pending.includes(s.id) || state.notices.some((n) => n.id === s.id && n.status === "acking")
+        ? "acking"
+        : "unacked",
+  }));
+  const selectedNoticeId = notices.some((n) => n.id === state.selectedNoticeId) ? state.selectedNoticeId : null;
+  if (selectedNoticeId === state.selectedNoticeId && JSON.stringify(notices) === JSON.stringify(state.notices)) return state;
+  return { ...state, notices, selectedNoticeId };
 }
 
 function setNoticeStatus(state: TripState, id: string, from: NoticeStatus, to: NoticeStatus): TripState {

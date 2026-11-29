@@ -2,17 +2,22 @@
 	import { formatKilopost } from '../core/derive.ts';
 	import type { HazardState, Position } from '../core/types.ts';
 
-	let { destination, hazard, position }: { destination: string; hazard: HazardState; position: Position } =
-		$props();
+	// onstaff: 行先の左のボタンの押下（スタフの表示。実機の観察）
+	let {
+		destination,
+		hazard,
+		position,
+		onstaff
+	}: { destination: string; hazard: HazardState; position: Position; onstaff?: () => void } = $props();
 </script>
 
 <div class="bar">
-	<span class="icon">
+	<button type="button" class="icon" aria-label="スタフ" onclick={onstaff}>
 		<svg viewBox="0 0 24 24" aria-hidden="true">
 			<rect x="5" y="3" width="14" height="18" rx="2.5" />
 			<path d="M5 8h14M5 13h14M10 8v13" />
 		</svg>
-	</span>
+	</button>
 	<span class="destination">{destination}<small>行き</small></span>
 	<span class="hazard" class:inside={hazard === 'inside'}>浸水域</span>
 	<span class="kilopost" class:invalid={!position.valid}>{formatKilopost(position.kilopost)}</span>
@@ -34,6 +39,8 @@
 		place-items: center;
 		width: 36px;
 		height: 36px;
+		padding: 0;
+		border: none;
 		border-radius: 8px;
 		background: var(--color-surface-2);
 	}

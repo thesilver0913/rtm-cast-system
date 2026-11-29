@@ -1,9 +1,9 @@
 // TripState を Svelte の runes で包む層。状態の書き換えはここを経由。
 // 画面は state の読み取りのみ、操作は dispatch(Command) で受理。
-// アダプタ（位置・時計・編成両数）は updatePosition / updateClock / updateCarCount で受理。
+// アダプタ（位置・時計・編成両数・信号機・通告）は updatePosition / updateClock / updateCarCount / updateSignals / updateNotices で受理。
 
-import { applyPosition, reduceClock, reduceTrip, type ClockEvent } from '../core/reduce.ts';
-import type { ClockState, Command, Position, TripState } from '../core/types.ts';
+import { applyPosition, applyServerNotices, reduceClock, reduceTrip, type ClockEvent } from '../core/reduce.ts';
+import type { ClockState, Command, Position, ServerNotice, Signal, TripState } from '../core/types.ts';
 
 /** 起動時の時計。最初の同期までは端末時計（docs/spec.md の状態遷移） */
 export const INITIAL_CLOCK: ClockState = { source: 'device', offsetMs: 0, lastSyncedAtMs: null };
@@ -36,6 +36,17 @@ export class TripStore {
 		const { train } = this.#state;
 		if (train.formation.carCount === carCount) return;
 		this.#state = { ...this.#state, train: { ...train, formation: { ...train.formation, carCount } } };
+	};
+
+	/** 信号機（WebCTC から）。自前マスタの信号に追加 */
+	updateSignals = (signals: Signal[]): void => {
+		const { master } = this.#state;
+		this.#state = { ...this.#state, master: { ...master, signals } };
+	};
+
+	/** 通告（バックエンドの自車あての一覧と、受領の送信待ち） */
+	updateNotices = (server: ServerNotice[], pending: string[]): void => {
+		this.#state = applyServerNotices(this.#state, server, pending);
 	};
 
 	updateClock = (ev: ClockEvent): void => {

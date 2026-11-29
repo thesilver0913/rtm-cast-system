@@ -384,6 +384,7 @@ export interface KilopostAnchor {
 
 /**
  * ワールド座標からキロ程への変換。基準点をキロ程の順に結んだ折れ線のうち、最寄りの区間へ射影して内分。
+ * axis はその区間の、キロ程の増加方向の単位ベクトル（信号機の向きの判定に使用）。
  * 両端の区間は外へ延長（車庫・引上線など）。折れ線からの距離が maxOffset 超過で null（測位不可）。
  * ponytail: 区間を直線と見なす。曲線で誤差が出る区間は、基準点（WayPoint）の追加で細分化
  */
@@ -392,9 +393,9 @@ export function kilopostFromPos(
   x: number,
   z: number,
   maxOffset = POSITION_MAX_OFFSET_M,
-): { kilopost: Meters; offset: Meters } | null {
+): { kilopost: Meters; offset: Meters; axis: { x: number; z: number } } | null {
   const a = [...anchors].sort((p, q) => p.kilopost - q.kilopost);
-  let best: { kilopost: Meters; offset: Meters } | null = null;
+  let best: { kilopost: Meters; offset: Meters; axis: { x: number; z: number } } | null = null;
   for (let i = 1; i < a.length; i++) {
     const p = a[i - 1];
     const q = a[i];
@@ -406,7 +407,10 @@ export function kilopostFromPos(
     if (i > 1) t = Math.max(t, 0);
     if (i < a.length - 1) t = Math.min(t, 1);
     const offset = Math.hypot(x - (p.x + t * dx), z - (p.z + t * dz));
-    if (!best || offset < best.offset) best = { kilopost: Math.round(p.kilopost + t * (q.kilopost - p.kilopost)), offset };
+    if (!best || offset < best.offset) {
+      const len = Math.sqrt(len2);
+      best = { kilopost: Math.round(p.kilopost + t * (q.kilopost - p.kilopost)), offset, axis: { x: dx / len, z: dz / len } };
+    }
   }
   return best && best.offset <= maxOffset ? best : null;
 }

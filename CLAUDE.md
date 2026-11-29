@@ -24,11 +24,14 @@ src/lib/core/    型定義と純関数。フレームワーク非依存。テス
   core.test.ts   テスト
 src/lib/adapters/master-source.ts  MasterSource（起動時に /master/ のファイルを取得し、マスタ・行路・時刻表へ変換）
 src/lib/adapters/webctc.ts  LiveSource（WebCTC の列車・WayPoint。自車の特定と、座標 → キロ程の基準点）
+src/lib/adapters/notice-source.ts  NoticeSource（通告の受け渡し。運転台の購読と受領の未送信キュー、指令の操作）
+src/lib/core/notice-hub.ts  通告の保管の規則（入力の検査・作成・受領・取り消し）
+worker/demo.ts   デモ版の Worker（WebCTC の中継、通告の保管の Durable Object）
 src/lib/adapters/dia-json/  ダイヤの JSON の 1 列車を Timetable へ変換
 src/lib/adapters/oud2/  .oud2 の読み取りと変換（時刻表には不使用。oud2 のダイヤの試用のために保持）
 src/lib/state/   TripStore（runes で TripState を保持し、dispatch を受理）
 src/lib/ui/      画面部品、色の CSS 変数（colors.css）、コントラストと文字の余白の検査
-src/routes/      画面（SvelteKit）。`/` は本番（行路選択 → 運転の画面）、`/dev/sample` は参考画面に合わせたサンプル
+src/routes/      画面（SvelteKit）。`/` は本番（行路選択 → 運転の画面）、`/dispatch` は指令の画面、`/dev/sample` は参考画面に合わせたサンプル
 src/ui-binding.test.ts  UI バインディングの検査
 static/master/   実マスタ（ダイヤの JSON、kiloposts.csv、自前マスタの CSV）。/master/ で配信し、差し替えで更新
 data/master/     oud2（資料。時刻表には不使用）

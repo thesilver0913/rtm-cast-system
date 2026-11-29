@@ -68,11 +68,14 @@
 
 ## M6b 指令側（通告を出す画面）
 
+- 状態: デモ版で実装済み（2026-11-29）。受け渡しはデモ版の Worker（Durable Object）で、本番のバックエンド（M6）は未着手。受領の状態の反映までの流れを手元の Worker で確認済み。
+
 - 同じ SvelteKit のアプリの別ルート（`/dispatch`）に作成。型とコアは運転台側と共有（`Notice`、`NoticeStatus`）。
 - 認証は指令側のみ合言葉（共有トークン）。運転台側は認証なしで開始。
 - 機能: 通告の作成と送信（宛先は列車番号）、走行中の列車の一覧（WebCTC の `/api/trains` の `name` から作成）、列車ごとの通告の状態（未受領・送信中・受領済）の一覧、取り消しと訂正。
 - 通告の種類は、まず `trackChange`（着線変更）と `other`（自由文）。徐行・運転停止などの追加は未決（ユーザーに確認）。
 - 後回し: 遅延の表示、実績と時刻表の比較。
+- 参考の画面: [reference-dispatch.png](assets/reference-dispatch.png)（指令側の通告の一覧。指令番号・通告種別・通告詳細（列車番号か区間）・作成日時、状態の印）、[reference-staff-and-trains.png](assets/reference-staff-and-trains.png) の中央（運転士側の所定列車の一覧）。
 - 完了の条件: 指令の画面から着線変更を送ると、該当列車の運転台に表示され、受領の状態が指令の画面に反映。
 
 ## M7 PWA の仕上げ
@@ -101,3 +104,4 @@
 | `CLOCK_STALE_AFTER_MS`（同期途絶の判定） | 10 秒 |
 | `POSITION_MAX_OFFSET_M`（駅を結んだ折れ線からの許容離隔。超過で測位不可） | 60 m |
 | `POLL_INTERVAL_MS`（`adapters/webctc.ts`。WebCTC のポーリング間隔） | 1 秒 |
+| `SIGNAL_FACING_FLIP`（`adapters/webctc.ts`。信号機の向きの判定の反転。ゲームで逆に出る場合に true） | false |

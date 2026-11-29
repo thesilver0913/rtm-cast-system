@@ -28,7 +28,7 @@ import {
   upcomingSpeedLimit,
   validateTimetable,
 } from "./derive.ts";
-import { applyPosition, reduceClock, reduceTrip } from "./reduce.ts";
+import { applyPosition, applyServerNotices, reduceClock, reduceTrip } from "./reduce.ts";
 import type { StopTime, TripState } from "./types.ts";
 
 const sample = JSON.parse(readFileSync(new URL("../../../data/sample/trip.json", import.meta.url), "utf8"));
@@ -202,6 +202,19 @@ test("通告の受領は 未受領 → 送信中 → 受領済 の順にのみ�
   expect(st.notices[0].status).toBe("acking");
   st = reduceTrip(st, { type: "ackConfirmed", id: "n-2001" });
   expect(st.notices[0].status).toBe("acked");
+});
+
+test("サーバーの通告の反映（受領の確定を優先、送信待ちは送信中、取り消しは除去）", () => {
+  const kind = { type: "other", title: "注意", body: "徐行" } as const;
+  const sv = (id: string, ackedAt: string | null = null) => ({ id, number: 1, trainNo: "7001", kind, issuedAt: "2026-06-22T03:00:00.000Z", ackedAt });
+  let st = reduceTrip(initialState(), { type: "selectNotice", id: "n-2001" });
+  st = applyServerNotices(st, [sv("a"), sv("b"), sv("c", "2026-06-22T03:01:00.000Z")], ["b"]);
+  expect(st.notices.map((n) => n.status)).toEqual(["unacked", "acking", "acked"]);
+  expect(st.selectedNoticeId).toBe(null); // 取り消された通告の選択は解除
+  st = reduceTrip(st, { type: "ackNotice", id: "a" });
+  expect(applyServerNotices(st, [sv("a")], []).notices[0].status).toBe("acking"); // 端末の受領操作中は維持
+  const same = applyServerNotices(st, [sv("a"), sv("b"), sv("c", "2026-06-22T03:01:00.000Z")], ["a", "b"]);
+  expect(applyServerNotices(same, [sv("a"), sv("b"), sv("c", "2026-06-22T03:01:00.000Z")], ["a", "b"])).toBe(same); // 変化なしは不変
 });
 
 test("存在しない通告の選択は不可", () => {

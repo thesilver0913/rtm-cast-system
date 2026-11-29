@@ -31,10 +31,13 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 着線の表示 | 通告の選択中は通告の値（ハイライト付き）。非選択時はダイヤの値。未受領でも、選択しない限りダイヤの値のまま |
 | 「次へ」ボタン | 停車中の押下で発時刻の実績を記録し、走行中へ復帰。接近中の押下で着時刻の実績を記録（停車は通常は自動のため、WebCTC の不使用時などの手動の記録用）。ボタンの文言は常に「次へ」（実機の観察。従来の「停車／発車」から変更） |
 | 「戻る」ボタン | 直前の実績記録の取り消し |
+| 指令の画面 | `/dispatch`。参考画像（[reference-dispatch.png](assets/reference-dispatch.png)）に準じ、左に濃紺の帯（題名・新規通告作成・合言葉の再入力）、右に白基調の通告の一覧（状態の印・指令番号・通告種別・通告詳細・通告作成日時。偶数行は灰色の地）。状態の印は未受領が赤の「!」、受領済が緑の「✓」の円。行の押下で詳細（内容・宛先・作成と受領の時刻）と取り消し（2 回の押下で確定）。訂正は取り消しと新規作成で代替。新規作成は宛先の列車番号（候補は WebCTC の走行中の列車とダイヤの列車）と種別（着変 = 駅と着線、その他 = 件名と本文）。指令番号は 1 からの連番。合言葉の入力で開始し、端末に保存（決定。デモ版の Worker で受け渡し） |
 | 停車・発車の自動記録 | WebCTC の使用中のみ動作。停車は常に自動で、接近中に次の停車駅の近傍（前後 200 m）で速度 0 になった瞬間に記録（実機の観察）。発車は設定の「自動送り」で切り替え（既定は使用）。自動送りでは停車中に動き出した瞬間に自動で記録、手動送りでは「次へ」の押下で記録（実機の動作）。時刻はその時点の補正後の時刻。「次へ」と「戻る」も併用可。判定は速度の変化の瞬間のみのため、「戻る」で取り消した記録は再記録なし |
+| スタフ | 行先バーの左のボタンの押下で、運転の画面の上に重ねて表示。最上部の「時刻表」の帯の × で閉じる（実機の観察。参考は [reference-staff-and-trains.png](assets/reference-staff-and-trains.png) の左）。白基調の静的な時刻表で、運転状態による変化なし（要望による追加。決定）。様式は参考画像のスタフに準拠: 右上に行路番号（行路名 - 順番）、枠に行先・列車番号（字間を広げる）・編成両数（赤の大数字）・車両形式・区間の制限速度（始発から 2 区間）、表は運転時分（駅間の境目）・停車場名（字間を均等に広げ、停車駅は桃色の地）・着・発（通）・着発線。通過駅は着の欄に赤い下向きの矢印、通過時刻のない通過は発の欄に「||」。時刻は最初と時の変わり目のみ「時.分」、それ以外は分のみで秒は小さく。発のみの停車（変換で着 = 発）は着を空欄、終着の発は「=」。参考画像の制限速度の列・記事の列・行路施行日・運輸区はデータがないため省略。参考画像の赤い枠と括弧（[ ]）は意味が未確認のため不使用 |
 | 行先バーの「欠け」 | 仕様どおり。時刻表ストリップが行先バーの下に潜り込む形 |
 | 浸水域タグ | 平常時は灰色。浸水域への進入時だけハイライト・着色 |
 | 「場」の記号 | 場内信号機 |
+| 本線の信号機 | WebCTC の `GET /api/signals` の位置を、種別を出さずに略図へ表示（信号機の記号のみ、「場」なし。決定）。自車の進行方向を向く信号機のみ。種別・名前は WebCTC に情報なし。「場」付きの表示は自前マスタの `signals.csv` の場内のみ |
 | 時計 | 時刻サーバーを優先し、同期の途絶時は端末時計へ切り替え。オフセットは保持 |
 | 時刻の仮データ | 参考画像の時刻の逆転（四日市の発が南四日市の着より遅い）はダミーデータ。左が着、右が発 |
 
@@ -79,7 +82,7 @@ Screen（iPad 縦、黒背景）
 │   └─ ActionIcons［通知｜設定｜状態］（ボタン。押下で MenuDialog）
 ├─ NoticeStrip（横スクロール。先頭が大きいカード）
 │   └─ NoticeCard［未受領バッジ｜通告番号｜種別｜本文］
-├─ ContextBar［アイコン｜行先｜浸水域タグ｜キロ程］
+├─ ContextBar［スタフのボタン｜行先｜浸水域タグ｜キロ程］
 ├─ MainArea（同じ駅の並びを 3 通りに描画）
 │   ├─ TimetableStrip（左・縦スクロール）
 │   │   └─ StationRow［駅名｜着｜発］ + SegmentTime（駅間時分）
@@ -87,11 +90,21 @@ Screen（iPad 縦、黒背景）
 │   │   ├─ StationCard（非フォーカス）
 │   │   ├─ StationCard（フォーカス）［停チップ（通過は↑）｜着線｜停止位置目標（菱形）｜着時刻（停車中は発時刻、通過駅は通過時刻）｜停止位置｜発車の秒読み（停車中）］
 │   │   └─ SpeedLimitSign
-│   └─ RouteDiagram（右）［駅の範囲の枠｜場内信号機｜現在位置矢印］
+│   └─ RouteDiagram（右）［駅の範囲の枠｜信号機（WebCTC）｜場内信号機（自前マスタ）｜現在位置矢印］
 └─ ActionBar［Clock｜戻る｜次へ］
 ```
 
 左のストリップ、中央のレーン、右の略図は、同じ「駅の並び（停車・通過） + フォーカス駅の添字」から描画します。データは 1 系統です。
+
+スタフ（行先バーの左のボタンで重ねて表示。白背景）
+
+```
+StaffScreen
+├─ 「時刻表」の帯［題名｜×］
+├─ 行路番号
+├─ 枠［行先 / 列車番号｜編成両数｜車両形式｜区間の制限速度］
+└─ 表［運転時分｜停車場名｜着｜発（通）｜着発線］
+```
 
 ### 部品の状態
 
@@ -217,12 +230,15 @@ stateDiagram-v2
 | ストリップ（`TimetableStrip`） | `timetable`、フォーカス駅（`focusIndex`）、駅間時分（`segmentSeconds`） | フォーカス駅の変化時 |
 | レーン（`PerspectiveLane`/`StationCard`） | `timetable`、フォーカス駅、着線（`displayedTrack`：`notices`、`selectedNoticeId`）、停止位置目標（`stopTargetLabel`：`master.stopTargets`、`train.formation.carCount`、表示中の着線）、着発の時刻（`phase`）、発車の秒読み（`departureStatus`：`phase`、フォーカス駅の発時刻、`TripScreen` が計時する補正後の現在時刻） | フォーカス駅・選択・停車の変化時、停車中は 250 ms ごと |
 | 速度制限標（`PerspectiveLane`） | `master.speedLimits` の `kind: "restriction"`、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
-| 略図（`RouteDiagram`） | `position`、`master.signals`、`timetable`（駅の範囲の枠は駅のキロ程の前後 `STATION_HALF_LENGTH_M`） | 位置更新時 |
+| 略図（`RouteDiagram`） | `position`、`master.signals`（自前マスタの場内と、WebCTC の信号機。後者は `signalsFrom` で変換し、ルートが `TripStore.updateSignals` で追加。`facing` が自車の進行方向のもののみ表示）、`timetable`（駅の範囲の枠は駅のキロ程の前後 `STATION_HALF_LENGTH_M`） | 位置更新時 |
 | 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに取得 | 1 Hz（秒の部分だけ再描画） |
 | 次へ・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)`。「次へ」の押下で、停車中は `depart`、それ以外は `arrive`（`atSec` は押下時の補正後の時刻、`secondsOfDayAt`）・`undo` を dispatch | 状態遷移時 |
 | WebCTC の状態の帯（`TripScreen` の `liveMessage`） | ルートが `decideLive` の結果から作る文言（列車なし、食い違い「WebCTC: 7003 / 行路: 7001」、同一番号の複数、接続不可）。押下時、食い違い・列車なしは行路の選択、複数は自車の選択を表示 | 1 秒ごと |
 | 自車の選択（`FormationDialog`） | 同じ列車番号の編成の候補（運転士、両数、編成 ID）。選択でルートがその編成を追跡 | 候補の複数化時 |
+| 通告の受信（ルート `/`） | `NoticeSource` の自車の列車番号あての一覧を `TripStore.updateNotices` へ（`applyServerNotices`：受領の確定を優先、送信待ちは送信中、取り消しは除去）。送信中（`acking`）の通告は受領の送信（未送信キュー） | 3 秒ごと |
+| 指令の画面（`/dispatch`：`DispatchScreen`・`NoticeFormDialog`・`NoticeDetailDialog`） | ルートが `NoticeSource` から取得した通告の一覧（`TripState` とは別。指令の画面だけの状態）、宛先の候補（`LiveSource` の走行中の列車、`MasterSource` のダイヤの列車）、着変の駅の候補（宛先の列車の停車駅）。作成・取り消しはルートがアダプタ経由で実施 | 3 秒ごと、操作時 |
 | 開発用の操作（`DevPanel`。開発サーバーでのみ表示） | `position`・`clock`・`notices`。アダプタの代わりに `updatePosition`（キロ程のスライダー、測位の可否）、`updateClock`（同期・途絶）、`ackConfirmed`（受領の確定）を送出 | 操作時 |
+| スタフ（`StaffScreen`） | `timetable`（駅・停車/通過・着線・着発の時刻、駅間時分は `segmentSeconds`）、行路名と順番（ルートがマスタから作成）、`train.destination`・`train.formation`、区間の制限速度（`sectionSpeedRows`：`master.speedLimits`、`master.stations`、始発のキロ程）。表示の有無はルートの画面だけの状態（`staff`）。`ContextBar` のボタンの押下（`onstaff`）で表示、× で非表示 | 列車の選択時 |
 
 ## 7. 外部との接続
 
@@ -232,7 +248,7 @@ stateDiagram-v2
 |---|---|---|
 | `MasterSource` | 時刻表・駅・速度制限などのマスタを `Timetable` と `Master` で返却。行路の一覧も返却 | 実装済み（`httpMasterSource`。`/master/` のダイヤの JSON と CSV） |
 | `LiveSource` | 列車の位置・編成・在線を返却（WebCTC） | 実装済み（`adapters/webctc.ts`。`/api/trains` を 1 秒ごとに取得、`/api/waypoints` を起動時に 1 回取得）。座標は駅の WayPoint を結んだ折れ線でキロ程へ変換（`kilopostFromPos`）。開発サーバーは `.env.local` の `WEBCTC_URL` へ `/api` を中継 |
-| `NoticeSource` | 通告の受信と受領の送信 | 自前のバックエンド（WebCTC と同じマシン、Node + SQLite が第一候補）。指令側の画面は同じアプリの `/dispatch`（`docs/tasks.md` の M6、M6b） |
+| `NoticeSource` | 通告の受信と受領の送信（運転台）、通告の一覧・作成・取り消し（指令） | デモ版で実装済み（`adapters/notice-source.ts`。保管はデモ版の Worker の Durable Object、`worker/demo.ts` の `/notices`）。運転台は自車の列車番号あてを 3 秒ごとに取得し、受領は未送信キュー（`localStorage`）経由で送信の成功まで再送（冪等キーは通告 id）。指令は合言葉（Worker の secret `DISPATCH_TOKEN`）。本番の置き場（WebCTC と同じマシン、Node + SQLite が第一候補）は M6 |
 | `ClockSource` | サーバー時刻の取得 | 自前（WebCTC は時刻を返さない） |
 
 PWA の条件: HTTPS は必須です（WebCTC は SSL 非対応のため、cloudflared などのプロキシを使用）。WebCTC とオリジンが異なると CORS の問題が出るため、リバースプロキシによる同一オリジン化が安全です。
@@ -244,6 +260,6 @@ PWA の条件: HTTPS は必須です（WebCTC は SSL 非対応のため、cloud
 | 項目 | 内容 |
 |---|---|
 | 行路の取り出し | ダイヤの JSON の `work` に行路名と列車番号の並びあり（決定）。列車番号の括弧の数字（`0582(139)`）の意味は要確認 |
-| 信号の現示 | 画面は「場」の記号（位置）のみ表示。現示は取得しない（決定） |
+| 信号の現示 | 画面は信号機の位置のみ表示。現示は取得しない（決定） |
 | 通告の種類 | 着線変更と自由文は決定済み。徐行・運転停止などの追加は未決 |
 | 時刻の基準 | 実時間かゲーム内時間か。現状は実時間で進行。ゲーム内時間を使う場合は変更が必要 |

@@ -4,8 +4,8 @@
 // 自車の特定（spec 3.1）: TrainData.name が列車番号と一致する編成。同じ番号が複数あれば運転士が選択。
 // 一度特定した編成は編成 ID で追跡し、名前が行路の次の列車番号に変われば次の列車へ切り替え。
 
-import type { KilopostAnchor } from "../core/derive.ts";
-import type { StationMaster } from "../core/types.ts";
+import { kilopostFromPos, type KilopostAnchor } from "../core/derive.ts";
+import type { Signal, StationMaster } from "../core/types.ts";
 
 /** WebCTC の型のうち使用する部分 */
 export interface WebctcTrain {
@@ -23,6 +23,40 @@ export interface WebctcWaypoint {
   identifyName: string;
   displayName: string;
   pos: { x: number; y: number; z: number };
+}
+
+/** /api/signals の 1 件（信号機のほか標識・時計なども含む。種別・名前はなし） */
+export interface WebctcSignal {
+  pos: { x: number; y: number; z: number };
+  /** 向き（度）。Minecraft の yaw と同じ規則と推定（0 で +z、90 で -x を向く） */
+  rotation: number;
+  modelName: string;
+}
+
+/** 本線の信号機とみなす機種（中継・進路表示・入換標識・誘導・標識・時計などを除外）。実機の一覧から作成 */
+const MAIN_SIGNAL_MODEL = /^(USSignal_T?\d[A-Z]?(_[LR])?|\dcolor[AB]?|pck_HakatanoShio\d?)$/;
+/** 信号機の向きの判定の反転。ゲームで向きが逆に出る場合に true。仮の値 */
+export const SIGNAL_FACING_FLIP = false;
+
+/**
+ * WebCTC の信号機を、キロ程と対象の進行方向へ変換。折れ線から離れたもの（別の路線など）は除外。
+ * 信号機は接近する列車の方を向くため、向きの逆が対象の列車の進行方向。同じ位置（5 m 以内）・同じ向きの重複は 1 つに集約。
+ */
+export function signalsFrom(list: WebctcSignal[], anchors: KilopostAnchor[]): Signal[] {
+  const out: Signal[] = [];
+  for (const s of list) {
+    if (!MAIN_SIGNAL_MODEL.test(s.modelName)) continue;
+    const k = kilopostFromPos(anchors, s.pos.x, s.pos.z);
+    if (!k) continue;
+    const r = (s.rotation * Math.PI) / 180;
+    const travel = { x: Math.sin(r), z: -Math.cos(r) }; // 向きの逆
+    const dot = travel.x * k.axis.x + travel.z * k.axis.z;
+    if (Math.abs(dot) < 0.5) continue; // 線路と直交する向き（別の線路の信号など）
+    const facing = ((dot > 0) !== SIGNAL_FACING_FLIP ? 1 : -1) as 1 | -1;
+    if (out.some((o) => o.facing === facing && Math.abs(o.kilopost - k.kilopost) <= 5)) continue;
+    out.push({ kind: "unknown", kilopost: k.kilopost, stationId: "", facing });
+  }
+  return out.sort((a, b) => a.kilopost - b.kilopost);
 }
 
 /** 編成ごとの集約 */
@@ -116,6 +150,7 @@ export function decideLive(
 
 export interface LiveSource {
   waypoints(): Promise<WebctcWaypoint[]>;
+  signals(): Promise<WebctcSignal[]>;
   /** 編成の一覧を一定間隔で通知。停止用の関数を返却 */
   watch(onList: (list: FormationSummary[]) => void, onError: (message: string) => void): () => void;
 }
@@ -131,6 +166,7 @@ export function webctcLiveSource(base = "/api", intervalMs = POLL_INTERVAL_MS): 
   };
   return {
     waypoints: () => get<WebctcWaypoint[]>("/waypoints"),
+    signals: () => get<WebctcSignal[]>("/signals"),
     watch(onList, onError) {
       let stopped = false;
       let timer: ReturnType<typeof setTimeout> | undefined;

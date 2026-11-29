@@ -17,6 +17,7 @@
 | `GET /api/waypoints` | WayPoint（識別名、表示名、座標、範囲） | 駅の位置。キロ程への変換の基準 |
 | `WS /api/railgroups/state/ws` | 最初に RailGroup の UUID の配列を送ると、状態（`locked`、`reserved`、`trainOnRail`、`trainName`）が届く | 区間ごとの在線と、その列車名 |
 | `GET /api/rails` ほか | 線路の形状 | 位置からキロ程を出す補助（必要時） |
+| `GET /api/signals` | 信号機など（`pos`、`rotation`、`signalLevel`、`blockDirection`、`modelName`）。実機で 1532 件。標識・時計・進路表示なども含み、種別（場内・出発・閉塞）と名前はなし | 略図の信号機の位置（種別は出さない）。機種名で本線の信号機に限定し、`rotation` から対象の進行方向を判定（`signalsFrom`） |
 
 ## 主な型
 
@@ -31,7 +32,8 @@
 | 編成両数（大きな数字） | `FormationData.entities.size`（`/api/formations/{id}`） | ソースで確認 |
 | 速度 | `TrainData.speed` × 72 が km/h。WebCTC 自身の画面（MapView）も `speed * 72` を四捨五入して「km/h」と表示（制御車の値、または編成の `speed`） | ソースで確認、画面の表示とも一致 |
 | 現在位置 | `TrainData.pos` はワールド座標。キロ程への変換は自前（下記） | 自前 |
-| 信号の現示 | 不使用。画面は「場」の記号（位置）のみ表示。位置は自前のマスタ | 決定 |
+| 信号の現示 | 不使用。画面は信号機の位置のみ表示 | 決定 |
+| 信号機の位置 | `GET /api/signals` の `pos`。向きは `rotation`（Minecraft の yaw と同じ規則と推定。向きの逆を対象の進行方向とみなす。逆に出る場合は `SIGNAL_FACING_FLIP`） | 位置は確認済（実機の応答）。向きの規則は要確認（ゲームで確認） |
 | 進行方向 | `FormationData.direction` | 値の意味は要確認 |
 | 「戻る」の実績の記録、通告 | WebCTC にはなし（自前のバックエンド） | — |
 | 区間速度、速度制限、停止位置、浸水域 | WebCTC にはなし（自前のマスタ） | — |

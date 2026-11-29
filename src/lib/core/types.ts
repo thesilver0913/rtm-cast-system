@@ -99,9 +99,12 @@ export interface StopTarget {
 }
 
 export interface Signal {
-  kind: "home" | "starting" | "block";
+  /** unknown は WebCTC から取得した信号機（種別の情報なし） */
+  kind: "home" | "starting" | "block" | "unknown";
   kilopost: Meters;
   stationId: string;
+  /** 対象の進行方向（キロ程の増加 1 / 減少 -1）。なしは両方向（自前マスタ） */
+  facing?: 1 | -1;
 }
 
 export interface HazardZone {
@@ -147,6 +150,19 @@ export interface Notice {
   /** ISO 8601 */
   issuedAt: string;
   status: NoticeStatus;
+}
+
+/** バックエンドが保管する通告（指令の画面と運転台の受け渡し）。取り消しは削除 */
+export interface ServerNotice {
+  id: string;
+  number: number;
+  /** 宛先の列車番号 */
+  trainNo: string;
+  kind: NoticeKind;
+  /** ISO 8601 */
+  issuedAt: string;
+  /** 受領の確定の時刻（ISO 8601）。未受領は null */
+  ackedAt: string | null;
 }
 
 // ---------------------------------------------------------------------------
