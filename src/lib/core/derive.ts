@@ -8,6 +8,7 @@ import type {
   HazardZone,
   Meters,
   Notice,
+  RunPhase,
   SecondsOfDay,
   SpeedLimit,
   StationMaster,
@@ -35,6 +36,8 @@ export const AUTO_ARRIVE_RANGE_M: Meters = 200;
 export const ON_TIME_WINDOW_SEC = 15;
 /** 発車の秒読みの開始。発時刻のこの秒数前から。実機の観察 */
 export const COUNTDOWN_FROM_SEC = 60;
+/** 発車予告のチャイムの時機。発時刻のこの秒数前（要望による追加） */
+export const DEPARTURE_CHIME_SEC = 20;
 /** 略図の駅の範囲。駅のキロ程の前後の距離（駅の範囲のマスタがないため）。仮の値 */
 export const STATION_HALF_LENGTH_M: Meters = 100;
 
@@ -208,6 +211,20 @@ export function departureStatus(departure: SecondsOfDay, nowSec: SecondsOfDay): 
   if (diff < 0) return `発車時刻まであと${-diff}秒`;
   if (diff < ON_TIME_WINDOW_SEC) return "定刻";
   return `${ms(Math.floor(diff / 5) * 5)}延`;
+}
+
+/** 発車予告のチャイムの対象の駅。停車中で、発時刻の DEPARTURE_CHIME_SEC 秒前から発時刻までの間なら駅の id。
+ * 1 駅 1 回の再生の管理は画面側（同じ id の間は再生しない） */
+export function departureChimeStopId(
+  tt: Timetable,
+  phase: RunPhase,
+  focus: number,
+  nowSec: SecondsOfDay,
+): string | null {
+  const stop = tt.stops[focus];
+  if (phase !== "stopped" || !stop || stop.departure === null) return null;
+  const left = ((((stop.departure - nowSec) % 86400) + 86400 + 43200) % 86400) - 43200;
+  return left >= 0 && left <= DEPARTURE_CHIME_SEC ? stop.id : null;
 }
 
 /** 駅接近の判定 */

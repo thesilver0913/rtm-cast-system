@@ -1,6 +1,6 @@
 <!-- 運転支援の画面全体。TripStore を受理し、部品を配置。データの入口（サンプル・実マスタ）はルート側で決定 -->
 <script lang="ts">
-	import { correctedNowMs, effectiveTrip, focusIndex, secondsOfDayAt, sectionSpeedRows } from '../core/derive.ts';
+	import { correctedNowMs, departureChimeStopId, effectiveTrip, focusIndex, secondsOfDayAt, sectionSpeedRows } from '../core/derive.ts';
 	import type { Notice } from '../core/types.ts';
 	import type { TripStore } from '../state/trip.svelte.ts';
 	import AckDialog from './AckDialog.svelte';
@@ -61,6 +61,34 @@
 		return () => clearInterval(id);
 	});
 	const nowSec = $derived(secondsOfDayAt(correctedNowMs(trip.clock, now)));
+
+	// 発車予告のチャイム（発時刻の 20 秒前、1 駅 1 回。音源は 1 回分に切り出し済み）
+	const chime = typeof Audio === 'undefined' ? null : new Audio('/departure-chime.mp3');
+	const chimeStop = $derived(departureChimeStopId(view.trip.timetable, trip.phase, focus, nowSec));
+	let chimedStop: string | null = null;
+	$effect(() => {
+		if (!chime || !chimeStop || chimeStop === chimedStop) return;
+		chimedStop = chimeStop;
+		chime.currentTime = 0;
+		chime.play().catch((e) => console.debug('チャイムの再生不可', e));
+	});
+	// iPad の Safari は操作なしの再生を拒否するため、最初の操作で無音の再生により解錠
+	$effect(() => {
+		if (!chime) return;
+		const unlock = () => {
+			chime.muted = true;
+			chime.play().then(
+				() => {
+					chime.pause();
+					chime.currentTime = 0;
+					chime.muted = false;
+				},
+				() => (chime.muted = false)
+			);
+		};
+		window.addEventListener('pointerdown', unlock, { once: true });
+		return () => window.removeEventListener('pointerdown', unlock);
+	});
 	const speeds = $derived(
 		sectionSpeedRows(trip.timetable, trip.master.speedLimits, trip.master.stations, trip.position.kilopost)
 	);

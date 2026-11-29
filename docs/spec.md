@@ -50,6 +50,7 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 測位が使えないとき | 現在位置の矢印を灰色にし「測位不可」を表示。フォーカス駅は直前の値を保持 | 誤った位置の表示を防ぐため |
 | 浸水域のデータ | 自前のマスタ（キロ程の区間）。Waypoint の Geofence での代用は将来 | WebCTC からの取得可否が未確認のため |
 | 駅接近の距離 | 500 m | 仮の値。実機で調整（`APPROACH_DISTANCE_M`） |
+| 発車予告のチャイム | 停車中、発時刻の 20 秒前に 1 回（1 駅 1 回。「戻る」後の再停車でも再生なし）。音源は `static/departure-chime.mp3`（提供の音源から 1 回分を切り出し）。Safari の制約のため、画面の最初の操作で再生を解錠 | 要望による追加（2026-11-29 決定。`DEPARTURE_CHIME_SEC`、`departureChimeStopId`） |
 | 自動記録の停止の判定 | 0.5 km/h 未満 | WebCTC の画面の四捨五入で 0 km/h（`STOPPED_BELOW_KMH`） |
 | 自動記録の停車の範囲 | フォーカス駅のキロ程の前後 200 m | 仮の値。駅手前の信号待ちの除外のため（`AUTO_ARRIVE_RANGE_M`） |
 | 浸水域の境界の幅 | 20 m | 仮の値（`HAZARD_HYSTERESIS_M`） |
@@ -232,6 +233,7 @@ stateDiagram-v2
 | ストリップ（`TimetableStrip`） | `timetable`（`effectiveTrip` の反映後）、通告による駅の印（`marks`、`markTags`）、フォーカス駅（`focusIndex`）、駅間時分（`segmentSeconds`） | フォーカス駅の変化時、通告の受領・選択時 |
 | レーン（`PerspectiveLane`/`StationCard`） | `timetable`（`effectiveTrip` の反映後。`notices`、`selectedNoticeId`）、フォーカス駅、着線（`displayedTrack`：反映後の着線と `marks`）、通告による駅の印（`markTags`）、停止位置目標（`stopTargetLabel`：`master.stopTargets`、`train.formation.carCount`、表示中の着線）、着発の時刻（`phase`）、発車の秒読み（`departureStatus`：`phase`、フォーカス駅の発時刻、`TripScreen` が計時する補正後の現在時刻） | フォーカス駅・選択・停車の変化時、停車中は 250 ms ごと |
 | 速度制限標・徐行の帯（`PerspectiveLane`） | `master.speedLimits` の `kind: "restriction"`（`effectiveTrip` の徐行の反映後。臨時は徐行の帯、駅の間の帯は `slowLimitStartingBetween`）、`position`（`upcomingSpeedLimit`：現在位置からフォーカス駅までの制限） | 位置更新時 |
+| 発車予告のチャイム（`TripScreen`） | `phase`、フォーカス駅の発時刻（`departureChimeStopId`。`effectiveTrip` の反映後）、補正後の現在時刻。再生済みの駅は画面だけの一時状態 | 0.25 秒ごと |
 | 略図（`RouteDiagram`） | `position`、`master.speedLimits` の臨時の速度制限（`effectiveTrip` の反映後。黄色の帯）、`master.signals`（自前マスタの場内と、WebCTC の信号機。後者は `signalsFrom` で変換し、ルートが `TripStore.updateSignals` で追加。`facing` が自車の進行方向のもののみ表示）、`timetable`（駅の範囲の枠は駅のキロ程の前後 `STATION_HALF_LENGTH_M`） | 位置更新時 |
 | 時計（`ActionBar`） | `clock`（`correctedNowMs`、`clockSourceAt`）。端末時刻は部品の中で 250 ms ごとに取得 | 1 Hz（秒の部分だけ再描画） |
 | 次へ・戻るボタン（`ActionBar`） | `phase`、有効・無効は `TripStore.can(Command)`。「次へ」の押下で、停車中は `depart`、それ以外は `arrive`（`atSec` は押下時の補正後の時刻、`secondsOfDayAt`）・`undo` を dispatch | 状態遷移時 |

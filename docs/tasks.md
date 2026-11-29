@@ -99,6 +99,7 @@
 | `AUTO_ARRIVE_RANGE_M`（自動記録の停車の範囲。次の停車駅のキロ程の前後） | 200 m |
 | `ON_TIME_WINDOW_SEC`（発時刻から「定刻」を出す秒数。実機の観察） | 15 秒 |
 | `COUNTDOWN_FROM_SEC`（発車の秒読みの開始。発時刻の前の秒数。実機の観察） | 60 秒 |
+| `DEPARTURE_CHIME_SEC`（発車予告のチャイム。発時刻の前の秒数。要望による追加） | 20 秒 |
 | `STATION_HALF_LENGTH_M`（略図の駅の範囲。駅のキロ程の前後） | 100 m |
 | `HAZARD_HYSTERESIS_M`（浸水域の境界の幅） | 20 m |
 | `CLOCK_STALE_AFTER_MS`（同期途絶の判定） | 10 秒 |

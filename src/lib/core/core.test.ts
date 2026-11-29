@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
   departingAfter,
+  departureChimeStopId,
   clockSourceAt,
   CLOCK_STALE_AFTER_MS,
   displayedTrack,
@@ -438,4 +439,15 @@ test("いまから: 現在時刻以降の始発を発時刻の順に。発時刻
   expect(departingAfter(trains, 32000).map((x) => x.key)).toEqual(["d", "a", "e"]);
   // 0 時 30 分: 24 時 30 分（88200）発は 0 時 30 分発として先頭、日中の列車はその後
   expect(departingAfter(trains, 1800).map((x) => x.key)).toEqual(["e", "b", "d", "a"]);
+});
+
+test("発車予告のチャイム: 停車中、発時刻の 20 秒前から発時刻までのみ対象。走行中・終着は対象外", () => {
+  const stop = (id: string, departure: number | null) => ({ id, departure }) as StopTime;
+  const tt = { stops: [stop("a", 36000), stop("b", null)] } as unknown as Parameters<typeof departureChimeStopId>[0];
+  expect(departureChimeStopId(tt, "stopped", 0, 35979)).toBeNull();
+  expect(departureChimeStopId(tt, "stopped", 0, 35980)).toBe("a");
+  expect(departureChimeStopId(tt, "stopped", 0, 36000)).toBe("a");
+  expect(departureChimeStopId(tt, "stopped", 0, 36001)).toBeNull();
+  expect(departureChimeStopId(tt, "running", 0, 35990)).toBeNull();
+  expect(departureChimeStopId(tt, "stopped", 1, 35990)).toBeNull();
 });
