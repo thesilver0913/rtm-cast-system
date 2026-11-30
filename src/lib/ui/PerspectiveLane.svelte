@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { fly } from 'svelte/transition';
-	import { departureStatus, displayedTrack, slowLimitStartingBetween, stopTargetLabel, upcomingSpeedLimit } from '../core/derive.ts';
+	import {
+		NEAR_GLOW_DISTANCE_M,
+		departureStatus,
+		displayedTrack,
+		isApproaching,
+		slowLimitStartingBetween,
+		stopTargetLabel,
+		upcomingSpeedLimit
+	} from '../core/derive.ts';
 	import type { StopMark } from '../core/derive.ts';
 	import type { SecondsOfDay, TripState } from '../core/types.ts';
 	import StationCard from './StationCard.svelte';
@@ -52,8 +60,9 @@
 				mark={marks[stop.id]}
 				focused
 				{stopped}
+				near={isApproaching(trip.timetable, trip.position.kilopost, trip.actuals, NEAR_GLOW_DISTANCE_M)}
 				{track}
-				target={track && stopTargetLabel(stop, track.track, trip.train.formation.carCount, trip.master.stopTargets)}
+				target={track && stopTargetLabel(stop, track.track, trip.train.formation.carCount, trip.master.stopTargets, trip.timetable.kilopostDirection)}
 				status={stopped && stop.departure !== null ? (departureStatus(stop.departure, nowSec) ?? undefined) : undefined}
 			/>
 		{/if}

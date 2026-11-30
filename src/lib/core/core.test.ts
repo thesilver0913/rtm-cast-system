@@ -413,6 +413,9 @@ test("菱形の停止位置目標は駅ごとのマスタ、なければ編成�
   const byTrack = [{ stationId: "yokkaichi", track: "下本", carCount: 2, target: "6" }];
   expect(stopTargetLabel(yokkaichi, "下本", 2, byTrack)).toBe("6"); // 着線の限定
   expect(stopTargetLabel(yokkaichi, "上本", 2, byTrack)).toBe("2");
+  const byDir = [{ stationId: "yokkaichi", direction: -1 as const, carCount: 4, target: "6" }];
+  expect(stopTargetLabel(yokkaichi, "上本", 4, byDir, -1)).toBe("6"); // 方向の限定（上り）
+  expect(stopTargetLabel(yokkaichi, "上本", 4, byDir, 1)).toBe("4"); // 下りは対象外 → 両数
 });
 
 // --- 座標 → キロ程 -----------------------------------------------------------

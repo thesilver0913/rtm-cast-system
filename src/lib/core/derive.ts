@@ -20,6 +20,8 @@ import type {
 
 /** 駅接近とみなす距離。仮の値。実機で調整 */
 export const APPROACH_DISTANCE_M: Meters = 500;
+/** フォーカスの駅カードの枠と発光を青から橙へ切り替える、次の停車駅までの距離（要望による追加） */
+export const NEAR_GLOW_DISTANCE_M: Meters = 300;
 /** 浸水域の境界でのタグのちらつきの防止幅。仮の値 */
 export const HAZARD_HYSTERESIS_M: Meters = 20;
 /** この時間のサーバー同期の途絶で端末時計へ切り替え。仮の値 */
@@ -332,10 +334,20 @@ export function sectionSpeedRows(
 const lo2 = (l: SpeedLimit) => Math.min(l.fromKilopost, l.toKilopost);
 const hi2 = (l: SpeedLimit) => Math.max(l.fromKilopost, l.toKilopost);
 
-/** 駅カードの菱形に出す停止位置目標。マスタになければ編成両数 */
-export function stopTargetLabel(stop: StopTime, track: string, carCount: number, targets: StopTarget[]): string {
+/** 駅カードの菱形に出す停止位置目標。マスタになければ編成両数。direction は時刻表の kilopostDirection */
+export function stopTargetLabel(
+  stop: StopTime,
+  track: string,
+  carCount: number,
+  targets: StopTarget[],
+  direction?: 1 | -1,
+): string {
   const hit = targets.find(
-    (t) => t.stationId === stop.id && t.carCount === carCount && (t.track === undefined || t.track === track),
+    (t) =>
+      t.stationId === stop.id &&
+      t.carCount === carCount &&
+      (t.track === undefined || t.track === track) &&
+      (t.direction === undefined || t.direction === direction),
   );
   return hit?.target ?? String(carCount);
 }

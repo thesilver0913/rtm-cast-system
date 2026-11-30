@@ -96,6 +96,7 @@
 | 定数 | 仮の値 |
 |---|---|
 | `APPROACH_DISTANCE_M`（駅接近の距離） | 500 m |
+| `NEAR_GLOW_DISTANCE_M`（駅カードの枠と発光を橙へ切り替える距離） | 300 m |
 | `STOP_OVERRUN_M`（停車駅のキロ程を過ぎてもフォーカス駅に保持する距離） | 200 m |
 | `STOPPED_BELOW_KMH`（自動記録で停止とみなす速度） | 0.5 km/h |
 | `AUTO_ARRIVE_RANGE_M`（自動記録の停車の範囲。次の停車駅のキロ程の前後） | 200 m |

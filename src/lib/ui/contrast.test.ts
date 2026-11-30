@@ -27,6 +27,8 @@ const PAIRS: [fg: string, bg: string, min: number][] = [
 	['color-gray', 'color-surface-1', LARGE],
 	['color-blue', 'color-bg', LARGE],
 	['color-blue', 'color-surface-1', LARGE],
+	// 駅の手前 300 m のフォーカスの駅カードの橙の枠
+	['color-orange', 'color-bg', LARGE],
 	// 通過の座布団（灰色の面に白い矢印）
 	['color-text', 'color-gray', LARGE],
 	// 色の面の上の文字（「次へ」ボタン、停チップ、着線のハイライト、未受領バッジ、停止位置）

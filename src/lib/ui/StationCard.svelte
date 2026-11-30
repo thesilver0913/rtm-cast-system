@@ -8,6 +8,7 @@
 		track,
 		target,
 		stopped = false,
+		near = false,
 		status,
 		mark
 	}: {
@@ -17,6 +18,8 @@
 		target?: string;
 		/** 停車中。停チップ・着線・菱形・停止位置を隠し、発時刻を駅名の横へ（実機の観察） */
 		stopped?: boolean;
+		/** 次の停車駅まで NEAR_GLOW_DISTANCE_M 以内。枠と発光を青から橙へ（要望による追加） */
+		near?: boolean;
 		/** 停車中の補助の文言（発車の秒読み・定刻・遅延。departureStatus） */
 		status?: string;
 		/** 通告による変更の印（抑止・臨時停車・臨時通過・行先変更） */
@@ -51,6 +54,7 @@
 	class:focused
 	class:pass={stop.kind === 'pass'}
 	class:stopped={focused && stopped}
+	class:near={focused && near}
 	aria-current={focused ? 'location' : undefined}
 >
 	<span class="name" style:--fit={nameFit}>{stop.station}</span>
@@ -165,6 +169,16 @@
 	@keyframes glow {
 		50% {
 			box-shadow: 0 0 28px 2px color-mix(in srgb, var(--color-blue) 70%, transparent);
+		}
+	}
+	/* 駅の手前 300 m からは橙の枠と発光。停車で青に戻す（通過駅・停車中を除く。要望による追加） */
+	.card.focused.near:not(.pass, .stopped) {
+		border-color: var(--color-orange);
+		animation-name: glow-near;
+	}
+	@keyframes glow-near {
+		50% {
+			box-shadow: 0 0 28px 2px color-mix(in srgb, var(--color-orange) 70%, transparent);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

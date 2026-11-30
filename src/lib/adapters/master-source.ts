@@ -168,9 +168,10 @@ export function buildRouteMaster(t: MasterTexts): RouteMaster {
     kmh: num(kmh),
     temporary: temp === "1",
   }));
-  const stopTargets: StopTarget[] = csvRows(t.stopTargets).map(([stationId, track, cars, target]) => ({
+  const stopTargets: StopTarget[] = csvRows(t.stopTargets).map(([stationId, track, cars, target, dir]) => ({
     stationId,
     ...(track ? { track } : {}),
+    ...(dir === "下り" ? { direction: 1 as const } : dir === "上り" ? { direction: -1 as const } : {}),
     carCount: num(cars),
     target,
   }));

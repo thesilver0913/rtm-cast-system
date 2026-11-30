@@ -93,6 +93,8 @@ export interface StopTarget {
   stationId: string;
   /** 着線の限定（例 "上本"）。なければその駅のすべての着線 */
   track?: string;
+  /** 進行方向の限定（キロ程の増える向きが 1 = 下り、-1 = 上り）。なければ両方向 */
+  direction?: 1 | -1;
   carCount: number;
   /** 菱形に出す文字。例 "4" */
   target: string;
