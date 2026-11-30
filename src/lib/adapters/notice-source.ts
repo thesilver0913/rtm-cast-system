@@ -1,7 +1,7 @@
 // NoticeSource。通告の受け渡しのバックエンド（デモ版は worker/demo.ts の /notices）との接続。
 // 運転台: 自車あて（と全区間）の一覧の定期取得と、受領の送信。受領は未送信キュー（localStorage）を経由し、送信の成功まで再送。
 //   受領の送信は通告 id と列車番号で冪等（二重の送信も無害）なため、冪等キーは通告 id と列車番号の組。
-// 指令: 全件の取得・作成・取り消し（合言葉）。
+// 指令: 全件の取得・作成・取り消し（パスワード）。
 // ponytail: 配信は定期取得（3 秒。画面の非表示中は停止）。WebSocket / SSE は本番のバックエンド（M6）で
 
 import type { NoticeInput } from "../core/notice-hub.ts";
@@ -64,7 +64,7 @@ export function driverNoticeSource(base = "/notices", intervalMs = NOTICE_POLL_M
   };
 }
 
-/** 合言葉の不一致（再入力が必要） */
+/** パスワードの不一致（再入力が必要） */
 export class UnauthorizedError extends Error {}
 
 export interface DispatchNoticeSource {
@@ -79,7 +79,7 @@ export function dispatchNoticeSource(token: string, base = "/notices"): Dispatch
       ...init,
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     });
-    if (res.status === 401) throw new UnauthorizedError("合言葉の不一致");
+    if (res.status === 401) throw new UnauthorizedError("パスワードの不一致");
     if (!res.ok) throw new Error(`通告の操作が ${res.status} を返却`);
     return res.json();
   };

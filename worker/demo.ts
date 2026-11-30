@@ -3,10 +3,10 @@
 // /notices*: 通告の受け渡し（M6 の代わりのデモ用の保管。Durable Object 1 つに全件を保管）。規則は src/lib/core/notice-hub.ts。
 //   GET  /notices?train=7001  運転台。自車あてと全区間の通告（認証なし。区間は運転台が自車の時刻表で絞り込み）
 //   POST /notices/:id/ack?train=7001  運転台。その列車の受領（認証なし、冪等）
-//   GET  /notices             指令。全件（合言葉）
-//   POST /notices             指令。作成（合言葉）
-//   DELETE /notices/:id       指令。取り消し（合言葉）
-// 合言葉は secret（DISPATCH_TOKEN）。Authorization: Bearer <合言葉>
+//   GET  /notices             指令。全件（パスワード）
+//   POST /notices             指令。作成（パスワード）
+//   DELETE /notices/:id       指令。取り消し（パスワード）
+// パスワードは secret（DISPATCH_TOKEN）。Authorization: Bearer <パスワード>
 import { DurableObject } from 'cloudflare:workers';
 import { ackServerNotice, addNotice, cancelServerNotice, isForTrain, parseNoticeInput } from '../src/lib/core/notice-hub.ts';
 import type { ServerNotice } from '../src/lib/core/types.ts';
@@ -67,7 +67,7 @@ export default {
 		if (url.pathname === '/notices' || url.pathname.startsWith('/notices/')) {
 			if (needsToken(req, url)) {
 				if (!env.DISPATCH_TOKEN) return json({ error: 'DISPATCH_TOKEN 未設定' }, 503);
-				if (req.headers.get('authorization') !== `Bearer ${env.DISPATCH_TOKEN}`) return json({ error: '合言葉の不一致' }, 401);
+				if (req.headers.get('authorization') !== `Bearer ${env.DISPATCH_TOKEN}`) return json({ error: 'パスワードの不一致' }, 401);
 			}
 			return env.NOTICES.getByName('all').fetch(req);
 		}

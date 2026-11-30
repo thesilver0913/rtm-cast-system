@@ -1,13 +1,17 @@
 <!--
-	指令の画面の入口（/dispatch。docs/tasks.md の M6b）。合言葉の入力の後、通告の一覧を定期取得（NoticeSource）。
+	指令の画面の入口（/dispatch。docs/tasks.md の M6b）。パスワードの入力の後、通告の一覧を定期取得（NoticeSource）。
 	宛先の候補は WebCTC の走行中の列車（LiveSource）とダイヤの列車（MasterSource）、着変の駅の候補はその列車の停車駅。
 	通告者は指令者の名簿（dispatchers.csv）から選択し、端末に保存。
-	合言葉は端末に保存（localStorage）。不一致の応答で消去し、再入力
+	パスワードは端末に保存（localStorage）。不一致の応答で消去し、再入力
+	稼働中のバージョンと最新のリリースを取得（UpdateSource。1 分ごと、アップデート中は 3 秒ごと）。再起動でバージョンが変われば再読み込み
 -->
 <script lang="ts">
 	import { httpDispatchers, httpMasterSource, type RouteMaster } from '#lib/adapters/master-source.ts';
 	import { dispatchNoticeSource, NOTICE_POLL_MS, UnauthorizedError } from '#lib/adapters/notice-source.ts';
 	import { pollWhileVisible } from '#lib/adapters/poll.ts';
+	import { updateSource } from '#lib/adapters/update-source.ts';
+	import type { VersionInfo } from '#lib/core/release.ts';
+	import UpdateDialog from '#lib/ui/UpdateDialog.svelte';
 	import { webctcLiveSource } from '#lib/adapters/webctc.ts';
 	import { targetText, type NoticeInput } from '#lib/core/notice-hub.ts';
 	import type { ServerNotice } from '#lib/core/types.ts';
@@ -34,6 +38,34 @@
 
 	const source = $derived(token ? dispatchNoticeSource(token) : null);
 
+	// アップデート（自前のサーバーのみ。他は version が null で非表示）
+	const updater = $derived(token ? updateSource(token) : null);
+	let version = $state.raw<VersionInfo | null>(null);
+	let updating = $state(false);
+	const busy = $derived(version?.update.state === 'running' || version?.update.state === 'restarting');
+	async function checkVersion() {
+		if (!updater) return;
+		const before = version?.current;
+		try {
+			const v = await updater.version();
+			// 再起動の後、バージョンが変われば新しい画面を読み込み
+			if (before && v && v.current !== before) location.reload();
+			version = v;
+		} catch (e) {
+			if (e instanceof UnauthorizedError) logout('パスワードの不一致');
+			// アップデート中の再起動の間は接続不可が正常のため、表示を維持
+		}
+	}
+	$effect(() => {
+		if (!updater) return;
+		return pollWhileVisible(checkVersion, busy ? 3000 : 60_000);
+	});
+	async function startUpdate(tag: string) {
+		if (!updater) return;
+		await updater.start(tag);
+		await checkVersion();
+	}
+
 	function logout(message = '') {
 		localStorage.removeItem(TOKEN_KEY);
 		token = '';
@@ -47,7 +79,7 @@
 		input = '';
 		error = '';
 	}
-	const fail = (e: unknown) => (e instanceof UnauthorizedError ? logout('合言葉の不一致') : (error = e instanceof Error ? e.message : String(e)));
+	const fail = (e: unknown) => (e instanceof UnauthorizedError ? logout('パスワードの不一致') : (error = e instanceof Error ? e.message : String(e)));
 
 	async function refresh() {
 		if (!source) return;
@@ -103,7 +135,7 @@
 				done.push(targetText(n.target));
 			}
 		} catch (e) {
-			if (e instanceof UnauthorizedError) logout('合言葉の不一致');
+			if (e instanceof UnauthorizedError) logout('パスワードの不一致');
 			const rest = inputs.map((n) => targetText(n.target)).filter((t) => !done.includes(t));
 			throw new Error(`${e instanceof Error ? e.message : String(e)}。未作成: ${rest.join('、')}${done.length ? `（作成済み: ${done.join('、')}）` : ''}`);
 		} finally {
@@ -124,7 +156,7 @@
 		<form onsubmit={login}>
 			<h1>運転通告</h1>
 			<label>
-				<span>合言葉</span>
+				<span>パスワード</span>
 				<input type="password" bind:value={input} autocomplete="current-password" required />
 			</label>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -141,7 +173,10 @@
 		onnew={() => (creating = true)}
 		onopen={(n) => (opened = n)}
 		onlogout={() => logout()}
+		{version}
+		onupdate={() => (updating = true)}
 	/>
+	<UpdateDialog open={updating} {version} onstart={startUpdate} onclose={() => (updating = false)} />
 	<NoticeFormDialog open={creating} {trains} {stationsOf} {allStations} {issuer} onsubmit={create} onclose={() => (creating = false)} />
 	<NoticeDetailDialog notice={opened} oncancel={cancel} onclose={() => (opened = null)} />
 {/if}

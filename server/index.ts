@@ -1,16 +1,18 @@
-// 自前のサーバー用の配信（Node.js 22.18 以上。追加の依存なし）。デモ版の Worker（worker/demo.ts）と同じ役割:
+// 自前のサーバー用の配信（Node.js 22.18 以上。追加のパッケージなし）。デモ版の Worker（worker/demo.ts）と同じ役割:
 // - 画面: build/ の静的ファイル（npm run build の出力）
-// - /api/*: WebCTC へ中継（同一オリジン化。GET のみ）。環境変数 WEBCTC_URL
-// - /notices*: 通告の受け渡し。規則は src/lib/core/notice-hub.ts。保管は JSON のファイル（環境変数 DATA_FILE）
+// - /api/*: WebCTC へのプロキシ（同一オリジン化。GET のみ）。環境変数 WEBCTC_URL
+// - /version・/update: リリースによるアップデートの検知と実施（指令のパスワード。server/update.ts）
+// - /notices*: 通告の受け渡し。規則は src/lib/core/notice-hub.ts。保存先は JSON ファイル（環境変数 DATA_FILE）
 //   認証は Worker と同じ（運転台の取得・受領は不要、指令の操作は Authorization: Bearer <DISPATCH_TOKEN>）
 // HTTPS（PWA に必須）は前段のリバースプロキシ（Caddy・nginx など）で終端。手順は docs/server-setup.md
-// ponytail: 保管は 1 ファイルの全件の読み書き。通告が数千件を超えるなら SQLite へ
+// ponytail: 保存は 1 ファイルへの全件の読み書き。通告が数千件を超えるなら SQLite へ
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { ackServerNotice, addNotice, cancelServerNotice, isForTrain, parseNoticeInput } from "../src/lib/core/notice-hub.ts";
 import type { ServerNotice } from "../src/lib/core/types.ts";
+import { RESTART_EXIT_CODE, startUpdate, versionInfo } from "./update.ts";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -18,7 +20,7 @@ const ROOT = resolve(process.env.BUILD_DIR ?? "build");
 const DATA_FILE = resolve(process.env.DATA_FILE ?? "storage/notices.json");
 const { WEBCTC_URL, DISPATCH_TOKEN } = process.env;
 
-// ---- 通告の保管 -------------------------------------------------------------
+// ---- 通告の保存 -------------------------------------------------------------
 
 interface Store {
   lastNumber: number;
@@ -65,11 +67,11 @@ async function notices(req: IncomingMessage, res: ServerResponse, url: URL) {
   const method = req.method ?? "GET";
   if (needsToken(method, url)) {
     if (!DISPATCH_TOKEN) return send(res, 503, { error: "DISPATCH_TOKEN 未設定" });
-    if (req.headers.authorization !== `Bearer ${DISPATCH_TOKEN}`) return send(res, 401, { error: "合言葉の不一致" });
+    if (req.headers.authorization !== `Bearer ${DISPATCH_TOKEN}`) return send(res, 401, { error: "パスワードの不一致" });
   }
   const [, , rawId, action] = url.pathname.split("/"); // /notices/:id/ack
   const id = rawId ? decodeURIComponent(rawId) : undefined;
-  // 本文は保管の読み出しの前に取得。読み出しから書き込みまでは同期処理のため、他の要求の割り込みなし
+  // 本文は保存データの読み出しの前に取得。読み出しから書き込みまでは同期処理のため、他の要求の割り込みなし
   const body = method === "POST" && !id ? await readJson(req) : null;
   const store = load();
   const now = new Date().toISOString();
@@ -101,7 +103,30 @@ async function notices(req: IncomingMessage, res: ServerResponse, url: URL) {
   return send(res, 404, { error: "不明な操作" });
 }
 
-// ---- WebCTC の中継 -----------------------------------------------------------
+// ---- アップデート（server/update.ts） --------------------------------------------------
+
+const authorized = (req: IncomingMessage, res: ServerResponse) => {
+  if (!DISPATCH_TOKEN) return send(res, 503, { error: "DISPATCH_TOKEN 未設定" }), false;
+  if (req.headers.authorization !== `Bearer ${DISPATCH_TOKEN}`) return send(res, 401, { error: "パスワードの不一致" }), false;
+  return true;
+};
+
+async function update(req: IncomingMessage, res: ServerResponse, url: URL) {
+  if (!authorized(req, res)) return;
+  if (url.pathname === "/version" && req.method === "GET") return send(res, 200, await versionInfo(url.searchParams.has("refresh")));
+  if (url.pathname === "/update" && req.method === "POST") {
+    const body = (await readJson(req)) as { tag?: unknown } | null;
+    const error = await startUpdate(body?.tag, () => {
+      // 応答の送信を待ってから終了し、server/run.ts が新しいバージョンで再起動
+      server.close();
+      setTimeout(() => process.exit(RESTART_EXIT_CODE), 500);
+    });
+    return error ? send(res, 409, { error }) : send(res, 202, { ok: true });
+  }
+  return send(res, 404, { error: "不明な操作" });
+}
+
+// ---- WebCTC へのプロキシ -----------------------------------------------------------
 
 async function webctc(res: ServerResponse, url: URL) {
   if (!WEBCTC_URL) return send(res, 503, { error: "WEBCTC_URL 未設定" });
@@ -149,7 +174,7 @@ function serveStatic(res: ServerResponse, url: URL, head: boolean) {
   const file = resolveStatic(url.pathname);
   if (!file) {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    return res.end("見つかりません");
+    return res.end("該当のページなし");
   }
   // ハッシュ付きのファイルは長期のキャッシュ。その他（HTML・sw.js・マスタ）は毎回確認
   const immutable = url.pathname.startsWith("/_app/immutable/");
@@ -162,10 +187,11 @@ function serveStatic(res: ServerResponse, url: URL, head: boolean) {
 
 // ---- 起動 ----------------------------------------------------------------------
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (url.pathname === "/notices" || url.pathname.startsWith("/notices/")) return await notices(req, res, url);
+    if (url.pathname === "/version" || url.pathname === "/update") return await update(req, res, url);
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "GET のみ" });
     if (url.pathname.startsWith("/api/")) return await webctc(res, url);
     serveStatic(res, url, req.method === "HEAD");

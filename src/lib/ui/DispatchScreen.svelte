@@ -3,9 +3,11 @@
 	左に濃紺の帯（題名・通告者の選択・一覧と検索の切り替え・新規通告作成）、右に白基調の通告の一覧
 	（状態の印・指令番号・通告種別・通告詳細（列車番号か区間）・通告者・通告作成日時）。
 	検索は自由文（matchNotice）。行の押下で詳細（onopen）。データの取得・操作はルートがアダプタ経由で実施
+	左の帯の下端に稼働中のバージョン。新しいリリースがあれば「新しいバージョン」のボタン（押すとアップデートのダイアログ。onupdate）
 -->
 <script lang="ts">
 	import { kindText, matchNotice, targetText } from '../core/notice-hub.ts';
+	import type { VersionInfo } from '../core/release.ts';
 	import type { ServerNotice } from '../core/types.ts';
 	import { checkTextInsets } from './text-inset.ts';
 
@@ -17,7 +19,9 @@
 		onissuer,
 		onnew,
 		onopen,
-		onlogout
+		onlogout,
+		version = null,
+		onupdate
 	}: {
 		notices: ServerNotice[];
 		/** 取得の失敗などの文言。なければ非表示 */
@@ -29,8 +33,12 @@
 		onissuer: (name: string) => void;
 		onnew: () => void;
 		onopen: (notice: ServerNotice) => void;
-		/** 合言葉の再入力 */
+		/** パスワードの再入力 */
 		onlogout: () => void;
+		/** 稼働中のバージョンと最新のリリース（アップデートの仕組みのないサーバーでは null で非表示） */
+		version?: VersionInfo | null;
+		/** アップデートのダイアログの表示 */
+		onupdate?: () => void;
 	} = $props();
 
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
@@ -82,7 +90,14 @@
 			<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3" /><path d="M12 7v10M7 12h10" /></svg>
 			<span>新規通告作成</span>
 		</button>
-		<button type="button" class="logout" onclick={onlogout}>合言葉の再入力</button>
+		<button type="button" class="logout" onclick={onlogout}>パスワードの再入力</button>
+		{#if version}
+			{#if version.newer && version.latest}
+				<button type="button" class="update" onclick={onupdate}>新しいバージョン {version.latest.tag}</button>
+			{:else}
+				<button type="button" class="version" onclick={onupdate}>v{version.current}</button>
+			{/if}
+		{/if}
 	</nav>
 
 	<main class="main">
@@ -169,7 +184,9 @@
 	.cell,
 	.nav span,
 	.new span,
-	.logout {
+	.logout,
+	.version,
+	.update {
 		margin: 0;
 		text-box: trim-both cap alphabetic;
 	}
@@ -281,6 +298,27 @@
 		font: inherit;
 		font-size: 15px;
 		text-decoration: underline;
+	}
+
+	.version {
+		align-self: flex-start;
+		padding: 4px 0;
+		border: none;
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		font-size: 14px;
+	}
+	.update {
+		height: 48px;
+		padding: 0 18px;
+		border: none;
+		border-radius: 8px;
+		background: var(--color-blue);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 17px;
+		font-weight: 700;
 	}
 
 	.main {

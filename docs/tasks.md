@@ -71,7 +71,7 @@
 - 状態: デモ版で実装済み（2026-11-29）。受け渡しはデモ版の Worker（Durable Object）で、本番のバックエンド（M6）は未着手。受領の状態の反映までの流れを手元の Worker で確認済み。追加（2026-11-29）: 宛先の複数の列車（列車ごとに 1 件）、区間の宛先（運転台が自車の時刻表で判定、受領は列車ごと）、検索、通告者の選択（名簿は `static/master/dispatchers.csv`）。いずれも手元の Worker で確認済み。
 
 - 同じ SvelteKit のアプリの別ルート（`/dispatch`）に作成。型とコアは運転台側と共有（`Notice`、`NoticeStatus`）。
-- 認証は指令側のみ合言葉（共有トークン）。運転台側は認証なしで開始。
+- 認証は指令側のみパスワード（共有トークン）。運転台側は認証なしで開始。
 - 機能: 通告の作成と送信（宛先は列車番号か区間。列車は複数可）、宛先の候補（WebCTC の `/api/trains` の `name` とダイヤの列車）、通告の状態（未受領・受領済、区間は受領した列車ごと）の一覧、検索、通告者の選択、取り消し（訂正は取り消しと新規作成で代替）。
 - 通告の種類は `trackChange`（着線変更）・`slow`（徐行）・`hold`（運転抑止）・`stopChange`（臨時停車・臨時通過）・`terminate`（行先変更）・`other`（自由文）（2026-11-29 決定）。受領後は運転台の画面と停車・接近の判定へ常時反映（`effectiveTrip`）。手元の Worker で確認済み。
 - 後回し: 遅延の表示、実績と時刻表の比較。
@@ -84,7 +84,8 @@
 - サーバー側の構成（決定）: Minecraft サーバーのマシンで Node のプロセスを 1 つ稼働させ、画面の静的ファイルの配信、WebCTC への中継（`/api/...` をそのまま 8080 へ）、M6 の通告と実績を兼務。HTTPS は Cloudflare Tunnel（cloudflared）で付与。稼働させるものは Node と cloudflared の 2 つ。Node の構成を SvelteKit の adapter-node にするか、静的ビルド + Hono にするかは M6 で決定。
 - Service Worker でマスタと画面をキャッシュし、オフライン起動を可能に。現在の precache（20 件・約 250 KB）には `/master/` の JSON と CSV が含まれない（拡張子が対象外）。マスタは差し替えるため、ネットワーク優先の実行時キャッシュが適当。フォント（Noto Sans JP の woff2、文字の範囲ごとに 124 ファイル・約 5.6 MB）は現在 precache に含まれず、オフラインでは代替の書体になる。使用した範囲のみを実行時にキャッシュするなどの方針を決定。
 - 時計の同期（サーバー優先、途絶で端末時計）。
-- 実際（2026-11-30）: Node のプロセスは静的ビルド + Node 標準の `node:http`（`server/index.ts`。adapter-node・Hono は不採用で依存なし）。通告の保管は JSON のファイル。手順書は `docs/server-setup.md`（Cloudflare Tunnel・systemd の例を含む）。デモ版の Workers の無料枠の超過（1 日 13 万件）を受け、定期取得は画面の非表示中に停止（`pollWhileVisible`）。デモ版の公開は停止中（`wrangler.jsonc` の `workers_dev: false`）。
+- 実際（2026-11-30）: Node のプロセスは静的ビルドと Node 標準の `node:http` で構成（`server/index.ts`。adapter-node・Hono は不採用で、追加のパッケージなし）。通告の保存先は JSON ファイル。手順書は `docs/server-setup.md`（Cloudflare Tunnel・systemd の例を含む）。デモ版の Workers の無料枠の超過（1 日 13 万件）を受け、ポーリングは画面の非表示中に停止（`pollWhileVisible`）。デモ版の公開は停止中（`wrangler.jsonc` の `workers_dev: false`）。
+- 実際（2026-11-30）: リリースによるアップデート（要望による追加）。サーバーが GitHub の最新のリリースを 1 時間ごとに確認し（`server/update.ts`）、指令の画面に「新しいバージョン」のボタンとリリースノートを表示。アップデートの内容は、git のタグへの切り替え・`npm ci`・`npm run build`・再起動（`server/run.ts`、終了コード 75）。失敗時は元のコミットと `build/` に復旧。子プロセスは `windowsHide` で起動（Windows での空のコマンド プロンプトの防止）。リポジトリの複製と API のモックで、成功・ビルドの失敗からの復旧・手元の変更による拒否を確認済み。
 - サーバー導入の手順書 `docs/server-setup.md` の完成。前提（Minecraft サーバーのマシン、WebCTC のポート）、Node と cloudflared の導入と常駐、Cloudflare Tunnel の設定、マスタの差し替え、更新の手順、運転士への配布（URL と QR コード、iPad の「ホーム画面に追加」）、障害時の対処（接続不可・測位不可・時計の印）。
 - 完了の条件: 機内モード相当での起動と、キャッシュしたマスタでの画面の表示。ライブデータの取得不可時の表示（測位不可、時計の印）。手順書のみで、別のマシンへの一からの導入が可能。
 

@@ -4,7 +4,7 @@ Minecraft 1.7.10 の Real Train Mod と WebCTC を使う、運転士向けの運
 
 M0〜M6b（画面・WebCTC との接続・通告）は実装と実機での確認が済んでいます。
 
-自前のサーバーでの運用（配信・WebCTC の中継・通告の保管）は [docs/server-setup.md](docs/server-setup.md) の手順で導入できます（`npm run build` と `npm start`）。
+自前のサーバーでの運用（配信・WebCTC へのプロキシ・通告の保存）は、[docs/server-setup.md](docs/server-setup.md) の手順で導入できます（`npm run build` と `npm start`）。アップデートは指令の画面から実施できます。
 
 - 仕様: [docs/spec.md](docs/spec.md)
 - データ一覧と入手元: [docs/data-sources.md](docs/data-sources.md)
