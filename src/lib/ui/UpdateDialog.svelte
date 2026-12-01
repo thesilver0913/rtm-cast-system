@@ -3,6 +3,7 @@
 	アップデートは確認の後、ルートがアダプタ経由で開始（server/update.ts）
 -->
 <script lang="ts">
+	import { formatDateJst } from '../core/derive.ts';
 	import type { VersionInfo } from '../core/release.ts';
 
 	let {
@@ -55,7 +56,7 @@
 		<h2 id="update-title">アップデート</h2>
 		<dl>
 			<div><dt>稼働中</dt><dd>v{version.current}</dd></div>
-			<div><dt>最新</dt><dd>{latest ? `${latest.tag}（${new Date(latest.publishedAt).toLocaleDateString('ja-JP')}）` : 'リリースなし'}</dd></div>
+			<div><dt>最新</dt><dd>{latest ? `${latest.tag}（${formatDateJst(latest.publishedAt)}）` : 'リリースなし'}</dd></div>
 		</dl>
 		{#if latest && version.newer}
 			<!-- 左寄せの複数行のため、面と文字の箱を分離（左右の均衡の検査の対象外） -->

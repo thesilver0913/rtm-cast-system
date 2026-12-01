@@ -14,6 +14,8 @@ import {
   focusIndex,
   nextStopIndex,
   formatClockHMS,
+  formatDateJst,
+  formatDateTimeJst,
   kilopostFromPos,
   secondsOfDayAt,
   formatClockParts,
@@ -70,6 +72,11 @@ test("時計の整形（日本時間）", () => {
   // 2026-06-22 04:08:03Z = 13:08:03 JST
   const ms = Date.UTC(2026, 5, 22, 4, 8, 3);
   expect(formatClockHMS(ms)).toEqual({ hm: "13:08", sec: "03" });
+});
+
+test("日時の表示は端末の時間帯によらず日本時間", () => {
+  expect(formatDateTimeJst("2026-11-30T15:05:03Z")).toBe("2026/12/01 00:05:03");
+  expect(formatDateJst("2026-11-30T15:05:03Z")).toBe("2026/12/01");
 });
 
 test("実績の時刻は日本時間の 0 時からの秒", () => {

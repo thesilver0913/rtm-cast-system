@@ -6,6 +6,7 @@
 	左の帯の下端に稼働中のバージョン。新しいリリースがあれば「新しいバージョン」のボタン（押すとアップデートのダイアログ。onupdate）
 -->
 <script lang="ts">
+	import { formatDateTimeJst } from '../core/derive.ts';
 	import { kindText, matchNotice, targetText } from '../core/notice-hub.ts';
 	import type { VersionInfo } from '../core/release.ts';
 	import type { ServerNotice } from '../core/types.ts';
@@ -53,11 +54,6 @@
 		[...notices].sort((a, b) => a.number - b.number).filter((n) => view === 'list' || matchNotice(n, query))
 	);
 
-	const pad = (v: number) => String(v).padStart(2, '0');
-	const dateText = (iso: string) => {
-		const d = new Date(iso);
-		return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-	};
 	const ackCount = (n: ServerNotice) => Object.keys(n.acks).length;
 </script>
 
@@ -149,7 +145,7 @@
 						<span class="cell">{targetText(n.target)}</span>
 					</span>
 					<span class="cell" role="cell">{n.issuer}</span>
-					<span class="cell date" role="cell">{dateText(n.issuedAt)}</span>
+					<span class="cell date" role="cell">{formatDateTimeJst(n.issuedAt)}</span>
 					<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 				</button>
 			{:else}

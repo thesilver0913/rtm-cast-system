@@ -83,6 +83,19 @@ export function formatClockHMS(nowMs: number, timeZoneOffsetMin = 540): { hm: st
   };
 }
 
+const JST_DATE: Intl.DateTimeFormatOptions = { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" };
+const JST_DATE_TIME = new Intl.DateTimeFormat("ja-JP", {
+  ...JST_DATE,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+/** 日時（ISO 8601）の表示。端末の時間帯によらず日本時間。"2026/12/01 09:05:03" */
+export const formatDateTimeJst = (iso: string) => JST_DATE_TIME.format(new Date(iso));
+/** 日付の表示。端末の時間帯によらず日本時間。"2026/12/01" */
+export const formatDateJst = (iso: string) => new Intl.DateTimeFormat("ja-JP", JST_DATE).format(new Date(iso));
+
 // ---------------------------------------------------------------------------
 // 時刻
 // ---------------------------------------------------------------------------

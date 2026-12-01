@@ -4,6 +4,7 @@
 	訂正は取り消しと新規作成で代替
 -->
 <script lang="ts">
+	import { formatDateTimeJst } from '../core/derive.ts';
 	import { noticeText, targetText } from '../core/notice-hub.ts';
 	import type { ServerNotice } from '../core/types.ts';
 
@@ -30,7 +31,7 @@
 		if (!notice && dialog.open) dialog.close();
 	});
 
-	const time = (iso: string) => new Date(iso).toLocaleString('ja-JP');
+	const time = formatDateTimeJst;
 
 	async function cancel() {
 		if (!notice) return;

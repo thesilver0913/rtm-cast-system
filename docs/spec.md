@@ -16,6 +16,7 @@ Minecraft 1.7.10 の Real Train Mod（RTM）と WebCTC を使う、運転士向�
 | 画面の幅 | iPad 縦の 820 px 幅を基準に描画。画面の短辺が 820 px 未満の端末（スマホ、iPad mini）のみ viewport を `width=820` に固定し、端末の幅へ縮小して表示。820 px 以上の iPad は `width=device-width`（幅の固定で、iPad ではレイアウトの高さが実際より低く算出され、画面の下部が空白になるため） |
 | フロントエンド | SvelteKit + TypeScript |
 | データ元 | WebCTC（REST / WebSocket）と、自前のマスタ・バックエンド |
+| 時間帯 | 日本時間に固定（端末の時間帯の設定によらない）。運転の画面の時計・実績の時刻、指令の画面の通告の日時・リリースの日付のすべて（`formatClockHMS`・`secondsOfDayAt`・`formatDateTimeJst`・`formatDateJst`。2026-12-01 決定） |
 | 時刻表などのマスタ | ダイヤの JSON と自前の CSV（`static/master/`）を、起動時にサーバーの `/master/` から取得（`adapters/master-source.ts`）。ダイヤ改正はファイルの差し替えのみ。形式は `docs/data-sources.md` |
 | 列車番号の右の「313」 | 使用する列車の形式名（`Formation.model`）。`aria-label` は「形式313」 |
 | 駅カードの菱形 | 編成両数ごとの停止位置目標（番線ではない）。駅（と着線・進行方向）×編成両数の自前マスタ（`Master.stopTargets`）に該当があればその値、なければ編成両数。3・4 両は停車位置の調査結果（2026-11-30）から、6 両と 4 両の目標がある駅は「4」、6 両の目標のみの駅は「6」、全編成の共通の目標は「○」（暫定）。`aria-label` は「停止位置目標 4」 |
