@@ -29,7 +29,7 @@ API の詳細は `docs/webctc-api.md`（ソースのコミット f008f86 で確�
 
 ## マスタデータ（ダイヤ改正で変化するもの）
 
-時刻表と行路は、ダイヤの JSON（`static/master/shin-renshu-24h.json`、新練習ダイヤ。24 時間で 617 本、行路 34 本）から取得します（決定。実装は `src/lib/adapters/dia-json/` と `src/lib/adapters/master-source.ts`）。マスタのファイルは `static/master/` に置き、起動時にサーバーの `/master/` から取得します。ダイヤ改正や自前マスタの更新は、ファイルの差し替えのみで完了します（再ビルド不要）。先に受け取った OuDiaSecond の `.oud2`（`data/master/nanboku_202604_E3.oud2`。元は `http://city.hakata-gov.com:50421/shiotime_20261023new.html` に格納。読み方は `docs/oud2-format.md`）は別のダイヤで、同じ列車番号でも時刻が不一致のため、時刻表には使いません。どちらにも含まれない項目（キロ程、速度、停止位置、浸水域、編成、信号）は自前で用意します。
+時刻表と行路は、ダイヤの JSON（`static/master/1151205dia.json`、ダイヤ名 202612b。112 本、行路 19 本。元は `http://city.hakata-gov.com:50421/hakata_new/1151205dia.json`。2026-12-04 に新練習ダイヤ `shin-renshu-24h.json` から切り替え。遊園前より先の北湊中央〜山手台と板屋は `kiloposts.csv` に未整備で、始発・終着以外は時刻表から除外。遊園前より先は外挿で負のキロ程になるため、`master-source.test.ts` の負のキロ程の検査から暫定で除外）から取得します（決定。実装は `src/lib/adapters/dia-json/` と `src/lib/adapters/master-source.ts`）。マスタのファイルは `static/master/` に置き、起動時にサーバーの `/master/` から取得します。ダイヤ改正や自前マスタの更新は、ファイルの差し替えのみで完了します（再ビルド不要）。先に受け取った OuDiaSecond の `.oud2`（`data/master/nanboku_202604_E3.oud2`。元は `http://city.hakata-gov.com:50421/shiotime_20261023new.html` に格納。読み方は `docs/oud2-format.md`）は別のダイヤで、同じ列車番号でも時刻が不一致のため、時刻表には使いません。どちらにも含まれない項目（キロ程、速度、停止位置、浸水域、編成、信号）は自前で用意します。
 
 JSON の形式: `station` は駅の並び、`group.<ダイヤ名>.work` は行路名 → 列車番号の並び、`group.<ダイヤ名>.train` は列車番号 → `{cars, type, note, ops, data}`。`data` の行は `[駅名, 番線, 着, 発, 0]` で、時刻は `"HHMMSS"` か `0`（なし）。番線の `-1` は通過、0 以上の数は停車で、0 から順に割り振った番線（`0` = 1 番線。ユーザーの見立て）、文字列は停車でその着線（`下本` など）。番線は画面に出さないため `platform` に格納。発のみの停車は、着を発と同値とします。
 
@@ -88,4 +88,4 @@ JSON の形式: `station` は駅の並び、`group.<ダイヤ名>.work` は行�
 1. WebCTC の API はソースで確認済み（`docs/webctc-api.md`）。実機で残る確認は、`FormationData.direction` の値の意味と、ソースどおりの値の返却。信号の現示は非表示のため取得しない（決定）。
 2. `/api/trains` のポーリング（初期値 1 秒）による位置の更新頻度の充足。画面の更新頻度の上限に直結。
 3. 列車番号は `TrainData.name`（RTM の編成の名前欄）で取得可（`docs/webctc-api.md`、Web 画面で確認済み）。
-4. 決定済み: 使用するダイヤはダイヤの JSON の新練習ダイヤ（oud2 の減便ダイヤから切り替え）、キロ程は手作りの `kiloposts.csv`、列車番号は RTM の編成のエンティティ名に入れる運用。
+4. 決定済み: 使用するダイヤはダイヤの JSON の 202612b（`1151205dia.json`。oud2 の減便ダイヤ → 新練習ダイヤ → 202612b の順に切り替え）、キロ程は手作りの `kiloposts.csv`、列車番号は RTM の編成のエンティティ名に入れる運用。

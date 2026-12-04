@@ -1,7 +1,7 @@
 // マスタの入口（MasterSource）。起動時にサーバーの /master/ からファイルを取得し、画面用の型へ変換。
 // ダイヤ改正はファイルの差し替えのみ（再ビルド不要）。ファイルの形式は docs/data-sources.md。
 //
-// - shin-renshu-24h.json  時刻表と行路（ダイヤの JSON）
+// - 1151205dia.json  時刻表と行路（ダイヤの JSON）
 // - kiloposts.csv         駅名,キロ程(m),略称,WayPoint。キロ程が空の駅は「画面に出さない点」。
 //                         WayPoint は WebCTC の WayPoint の識別名（空なら駅名を表示名として検索）
 // - speed-limits.csv      種別（区間/制限）,開始キロ程(m),終了キロ程(m),速度(km/h),臨時（1 なら臨時）
@@ -25,7 +25,7 @@ import type {
 import { diaSeconds, diaTimetable, type DiaJson } from "./dia-json/trip.ts";
 
 export const MASTER_FILES = {
-  dia: "shin-renshu-24h.json",
+  dia: "1151205dia.json",
   kiloposts: "kiloposts.csv",
   speedLimits: "speed-limits.csv",
   stopTargets: "stop-targets.csv",

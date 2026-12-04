@@ -1,4 +1,4 @@
-// ダイヤの JSON（static/master/shin-renshu-24h.json）の 1 列車を Timetable へ変換。組み立ては ../master-source.ts
+// ダイヤの JSON（static/master/1151205dia.json）の 1 列車を Timetable へ変換。組み立ては ../master-source.ts
 //
 // 形式: { station: [[駅名, 0, 1], ...], group: { ダイヤ名: { work: { 行路名: [列車番号...] }, train: { 列車番号: 列車 } } } }
 // 列車の data の行は [駅名, 番線, 着, 発, 0]。時刻は "HHMMSS" か 0（なし）。
