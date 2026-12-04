@@ -8,7 +8,7 @@
 	import ContextBar from './ContextBar.svelte';
 	import DevPanel from './DevPanel.svelte';
 	import HeaderBar from './HeaderBar.svelte';
-	import MenuDialog, { type MenuKind } from './MenuDialog.svelte';
+	import MenuDialog, { CHIMES, type MenuKind } from './MenuDialog.svelte';
 	import NoticeStrip from './NoticeStrip.svelte';
 	import PerspectiveLane from './PerspectiveLane.svelte';
 	import RouteDiagram from './RouteDiagram.svelte';
@@ -19,6 +19,7 @@
 	// liveMessage: WebCTC との照合の問題（列車なし・食い違いなど）。押下で onlive
 	// liveText・liveOn・onlivetoggle: 状態と設定のダイアログでの WebCTC の表示と切り替え
 	// autoOn・onautotoggle: 設定のダイアログでの自動送り（発車の自動記録）の切り替え
+	// chime・onchimetoggle: 設定のダイアログでの発車予告のチャイムの切り替え（CHIMES の番号）
 	// onstaff: 行先の左のボタンの押下（スタフの表示）
 	let {
 		store,
@@ -30,6 +31,8 @@
 		onlivetoggle,
 		autoOn = false,
 		onautotoggle,
+		chime = 0,
+		onchimetoggle,
 		onstaff
 	}: {
 		store: TripStore;
@@ -41,6 +44,8 @@
 		onlivetoggle?: () => void;
 		autoOn?: boolean;
 		onautotoggle?: () => void;
+		chime?: number;
+		onchimetoggle?: () => void;
 		onstaff?: () => void;
 	} = $props();
 
@@ -62,28 +67,33 @@
 	});
 	const nowSec = $derived(secondsOfDayAt(correctedNowMs(trip.clock, now)));
 
-	// 発車予告のチャイム（発時刻の 20 秒前、1 駅 1 回。音源は 1 回分に切り出し済み）
-	const chime = typeof Audio === 'undefined' ? null : new Audio('/departure-chime.mp3');
+	// 発車予告のチャイム（発時刻の 20 秒前、1 駅 1 回。鳴動の回数は音源に収録済み）。
+	// 要素は 1 つで、設定の切り替えは src の差し替え（解錠済みの要素を維持）
+	const audio = typeof Audio === 'undefined' ? null : new Audio(CHIMES[0].src);
+	$effect(() => {
+		const src = (CHIMES[chime] ?? CHIMES[0]).src;
+		if (audio && !audio.src.endsWith(src)) audio.src = src;
+	});
 	const chimeStop = $derived(departureChimeStopId(view.trip.timetable, trip.phase, focus, nowSec));
 	let chimedStop: string | null = null;
 	$effect(() => {
-		if (!chime || !chimeStop || chimeStop === chimedStop) return;
+		if (!audio || !chimeStop || chimeStop === chimedStop) return;
 		chimedStop = chimeStop;
-		chime.currentTime = 0;
-		chime.play().catch((e) => console.debug('チャイムの再生不可', e));
+		audio.currentTime = 0;
+		audio.play().catch((e) => console.debug('チャイムの再生不可', e));
 	});
 	// iPad の Safari は操作なしの再生を拒否するため、最初の操作で無音の再生により解錠
 	$effect(() => {
-		if (!chime) return;
+		if (!audio) return;
 		const unlock = () => {
-			chime.muted = true;
-			chime.play().then(
+			audio.muted = true;
+			audio.play().then(
 				() => {
-					chime.pause();
-					chime.currentTime = 0;
-					chime.muted = false;
+					audio.pause();
+					audio.currentTime = 0;
+					audio.muted = false;
 				},
-				() => (chime.muted = false)
+				() => (audio.muted = false)
 			);
 		};
 		window.addEventListener('pointerdown', unlock, { once: true });
@@ -151,6 +161,8 @@
 	{onlivetoggle}
 	{autoOn}
 	{onautotoggle}
+	{chime}
+	{onchimetoggle}
 	onclose={() => (menu = null)}
 />
 {#if import.meta.env.DEV || import.meta.env.MODE === 'demo'}<DevPanel {store} />{/if}

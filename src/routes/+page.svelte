@@ -21,6 +21,7 @@
 	import { autoRunCommand, correctedNowMs, kilopostFromPos, secondsOfDayAt, type KilopostAnchor } from '#lib/core/derive.ts';
 	import { TripStore } from '#lib/state/trip.svelte.ts';
 	import FormationDialog from '#lib/ui/FormationDialog.svelte';
+	import { CHIMES } from '#lib/ui/MenuDialog.svelte';
 	import StaffScreen from '#lib/ui/StaffScreen.svelte';
 	import TripScreen from '#lib/ui/TripScreen.svelte';
 	import WorkPicker from '#lib/ui/WorkPicker.svelte';
@@ -48,6 +49,13 @@
 	let liveStatus = $state.raw<LiveStatus | null>(null);
 	let choosing = $state(false);
 	let autoOn = $state(true);
+	// 発車予告のチャイム（MenuDialog の CHIMES の番号）。端末に保存
+	const CHIME_KEY = 'departureChime';
+	let chime = $state(Number(globalThis.localStorage?.getItem(CHIME_KEY)) || 0);
+	const toggleChime = () => {
+		chime = (chime + 1) % CHIMES.length;
+		localStorage.setItem(CHIME_KEY, String(chime));
+	};
 	// スタフの表示（行先の左のボタンで開き、× で閉じる。運転の画面の上に重ねて表示）
 	let staff = $state(false);
 	/** 前回の速度(km/h)。停止・動き出しの瞬間の判定用。自車の不明時と列車の切り替え時は null */
@@ -206,7 +214,7 @@
 {:else if picking || !store}
 	<WorkPicker works={route.works} nowSec={secondsOfDayAt(store ? correctedNowMs(store.state.clock, nowMs) : nowMs)} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
 {:else}
-	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} {autoOn} onautotoggle={() => (autoOn = !autoOn)} onstaff={() => (staff = true)} />
+	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} {autoOn} onautotoggle={() => (autoOn = !autoOn)} {chime} onchimetoggle={toggleChime} onstaff={() => (staff = true)} />
 	{#if staff}
 		<StaffScreen trip={store.state} work={staffWork} onclose={() => (staff = false)} />
 	{/if}

@@ -1,6 +1,11 @@
 <!-- ヘッダーのアイコン（通知・設定・状態）から開くダイアログ（docs/spec.md 6 章） -->
 <script lang="ts" module>
 	export type MenuKind = 'notices' | 'settings' | 'status';
+	/** 発車予告のチャイムの選択肢（設定で切り替え。音源は static/） */
+	export const CHIMES = [
+		{ label: 'チャイム 1', note: 'マリンバ、3 回', src: '/departure-chime.mp3' },
+		{ label: 'チャイム 2', note: '1 回', src: '/departure-chime-2.mp3' }
+	] as const;
 </script>
 
 <script lang="ts">
@@ -18,6 +23,8 @@
 		onlivetoggle,
 		autoOn = false,
 		onautotoggle,
+		chime = 0,
+		onchimetoggle,
 		onclose
 	}: {
 		kind: MenuKind | null;
@@ -33,6 +40,10 @@
 		autoOn?: boolean;
 		/** 自動送り（発車の自動記録）の切り替え。なければ非表示 */
 		onautotoggle?: () => void;
+		/** 発車予告のチャイム（CHIMES の番号） */
+		chime?: number;
+		/** チャイムの切り替え（次の選択肢へ）。なければ非表示 */
+		onchimetoggle?: () => void;
 		onclose: () => void;
 	} = $props();
 
@@ -94,6 +105,15 @@
 							<span class="sub">{autoOn
 									? '停車・発車とも自動で記録（駅の近傍での停止と、動き出し）'
 									: '停車は自動、発車は「次へ」で記録'}。WebCTC の使用中のみ動作。誤記録は「戻る」で取り消し</span>
+						</button>
+					</li>
+				{/if}
+				{#if onchimetoggle}
+					{@const next = CHIMES[(chime + 1) % CHIMES.length]}
+					<li>
+						<button type="button" class="row" onclick={act(onchimetoggle)}>
+							<span class="main">発車予告のチャイム　{CHIMES[chime].label}（{CHIMES[chime].note}）</span>
+							<span class="sub">押下で{next.label}（{next.note}）に切り替え。発時刻の 20 秒前に鳴動</span>
 						</button>
 					</li>
 				{/if}
