@@ -4,6 +4,7 @@
 	（状態の印・指令番号・通告種別・通告詳細（列車番号か区間）・通告者・通告作成日時）。
 	検索は自由文（matchNotice）。行の押下で詳細（onopen）。データの取得・操作はルートがアダプタ経由で実施
 	左の帯の下端に稼働中のバージョン。新しいリリースがあれば「新しいバージョン」のボタン（押すとアップデートのダイアログ。onupdate）
+	通告者の下に使用中のダイヤ（押すと切り替えのダイアログ。ondia）。切り替えのできないサーバーでは非表示
 -->
 <script lang="ts">
 	import { formatDateTimeJst } from '../core/derive.ts';
@@ -22,7 +23,9 @@
 		onopen,
 		onlogout,
 		version = null,
-		onupdate
+		onupdate,
+		dia = null,
+		ondia
 	}: {
 		notices: ServerNotice[];
 		/** 取得の失敗などの文言。なければ非表示 */
@@ -40,6 +43,10 @@
 		version?: VersionInfo | null;
 		/** アップデートのダイアログの表示 */
 		onupdate?: () => void;
+		/** 使用中のダイヤの名前（切り替えのできないサーバーでは null で非表示） */
+		dia?: string | null;
+		/** ダイヤの切り替えのダイアログの表示 */
+		ondia?: () => void;
 	} = $props();
 
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
@@ -68,6 +75,12 @@
 				{#each dispatchers as d (d)}<option value={d}>{d}</option>{/each}
 			</select>
 		</label>
+		{#if dia !== null}
+			<button type="button" class="dia" onclick={ondia} aria-label="ダイヤの切り替え（使用中: {dia}）">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M9 9v12" /></svg>
+				<span>{dia}</span>
+			</button>
+		{/if}
 		<ul class="nav">
 			<li>
 				<button type="button" class:on={view === 'list'} aria-current={view === 'list' ? 'page' : undefined} onclick={() => (view = 'list')}>
@@ -179,6 +192,7 @@
 	.label,
 	.cell,
 	.nav span,
+	.dia span,
 	.new span,
 	.logout,
 	.version,
@@ -222,6 +236,35 @@
 		color: var(--color-text);
 		font: inherit;
 		font-size: 19px;
+	}
+	.dia {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		height: 56px;
+		margin-top: -16px;
+		padding: 0 16px;
+		border: none;
+		border-radius: 8px;
+		background: var(--color-surface-2);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 19px;
+		text-align: left;
+	}
+	.dia svg {
+		flex: none;
+		width: 24px;
+		height: 24px;
+		fill: none;
+		stroke: var(--color-text);
+		stroke-width: 1.6;
+	}
+	.dia span {
+		display: block;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 	.nav {
 		display: grid;

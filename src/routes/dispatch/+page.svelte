@@ -4,9 +4,12 @@
 	通告者は指令者の名簿（dispatchers.csv）から選択し、端末に保存。
 	パスワードは端末に保存（localStorage）。不一致の応答で消去し、再入力
 	稼働中のバージョンと最新のリリースを取得（UpdateSource。1 分ごと、アップデート中は 3 秒ごと）。再起動でバージョンが変われば再読み込み
+	使用中のダイヤ（/dia）とダイヤの一覧（dias.csv）を取得し、切り替え（DiaDialog）。切り替えの後は宛先の候補のマスタも読み直し
 -->
 <script lang="ts">
-	import { httpDispatchers, httpMasterSource, type RouteMaster } from '#lib/adapters/master-source.ts';
+	import { diaStatus, switchDia } from '#lib/adapters/dia-source.ts';
+	import { httpDias, httpDispatchers, httpMasterSource, type DiaEntry, type RouteMaster } from '#lib/adapters/master-source.ts';
+	import DiaDialog from '#lib/ui/DiaDialog.svelte';
 	import { dispatchNoticeSource, NOTICE_POLL_MS, UnauthorizedError } from '#lib/adapters/notice-source.ts';
 	import { pollWhileVisible } from '#lib/adapters/poll.ts';
 	import { updateSource } from '#lib/adapters/update-source.ts';
@@ -96,9 +99,30 @@
 		return pollWhileVisible(refresh, NOTICE_POLL_MS);
 	});
 
+	// ダイヤの切り替え（/dia のあるサーバーのみ。ほかは dias が空で非表示）
+	let dias = $state.raw<DiaEntry[]>([]);
+	let switchingDia = $state(false);
+	const activeDia = $derived(route?.dia?.id ?? null);
+	const loadRoute = () => httpMasterSource().load().then((r) => (route = r), () => {});
+	$effect(() => {
+		Promise.all([diaStatus(), httpDias()]).then(
+			([status, list]) => (dias = status ? list : []),
+			() => (dias = [])
+		);
+	});
+	async function changeDia(id: string) {
+		try {
+			await switchDia(token, id);
+		} catch (e) {
+			if (e instanceof UnauthorizedError) logout('パスワードの不一致');
+			throw e;
+		}
+		await loadRoute();
+	}
+
 	// 宛先の候補（取得の失敗は候補なしで継続）
 	$effect(() => {
-		httpMasterSource().load().then((r) => (route = r), () => {});
+		loadRoute();
 		httpDispatchers().then(
 			(list) => {
 				dispatchers = list;
@@ -175,7 +199,10 @@
 		onlogout={() => logout()}
 		{version}
 		onupdate={() => (updating = true)}
+		dia={dias.length ? (route?.dia?.name ?? '読み込み中') : null}
+		ondia={() => loadRoute().then(() => (switchingDia = true))}
 	/>
+	<DiaDialog open={switchingDia} {dias} active={activeDia} onswitch={changeDia} onclose={() => (switchingDia = false)} />
 	<UpdateDialog open={updating} {version} onstart={startUpdate} onclose={() => (updating = false)} />
 	<NoticeFormDialog open={creating} {trains} {stationsOf} {allStations} {issuer} onsubmit={create} onclose={() => (creating = false)} />
 	<NoticeDetailDialog notice={opened} oncancel={cancel} onclose={() => (opened = null)} />

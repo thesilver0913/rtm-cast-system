@@ -2,11 +2,16 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { kilopostFromPos } from "../core/derive.ts";
-import { buildRouteMaster, MASTER_FILES, type MasterTexts } from "./master-source.ts";
+import { buildRouteMaster, DIAS_FILE, MASTER_FILES, parseDiasCsv, pickDia, type MasterTexts } from "./master-source.ts";
 import { anchorsFrom, decideLive, signalsFrom, summarizeFormations, type FormationSummary, type WebctcTrain } from "./webctc.ts";
 
 const read = (f: string) => readFileSync(new URL(`../../../static/master/${f}`, import.meta.url), "utf8");
-const route = buildRouteMaster(Object.fromEntries(Object.entries(MASTER_FILES).map(([k, f]) => [k, read(f)])) as MasterTexts);
+// 既定のダイヤ（dias.csv の先頭）。駅とキロ程の検査のため、ダイヤの違いは不問
+const dia = pickDia(parseDiasCsv(read(DIAS_FILE)), null)!;
+const route = buildRouteMaster({
+  ...Object.fromEntries(Object.entries(MASTER_FILES).map(([k, f]) => [k, read(f)])),
+  dia: read(dia.file),
+} as MasterTexts);
 const wp = (identifyName: string, displayName: string, x: number, z: number) => ({ identifyName, displayName, pos: { x, y: 0, z } });
 
 test("列車番号は運転士の車両、次に制御車の名前を優先（反対側の車両に前の列車番号が残る場合）", () => {

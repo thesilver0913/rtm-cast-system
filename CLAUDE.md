@@ -32,6 +32,7 @@ server/update.ts リリースによるアップデートの検知と実施（Git
 server/run.ts    npm start の入口。アップデート後（終了コード 75）に server/index.ts を再起動
 src/lib/core/release.ts  アップデートの判定の型と純関数（バージョンの比較など）
 src/lib/adapters/update-source.ts  UpdateSource（指令の画面からのバージョンの取得とアップデートの開始）
+src/lib/adapters/dia-source.ts  使用中のダイヤの取得と切り替え（サーバーの /dia。一覧は static/master/dias.csv）
 src/lib/adapters/poll.ts  ポーリングの共通処理（画面の非表示中は停止）
 src/lib/adapters/dia-json/  ダイヤの JSON の 1 列車を Timetable へ変換
 src/lib/adapters/oud2/  .oud2 の読み取りと変換（時刻表には不使用。oud2 のダイヤの試用のために保持）
@@ -68,7 +69,7 @@ docs/            仕様・データ一覧・タスク・画像資料
 
 ## ユーザーへの確認が必要な事項
 
-- 決定済み: 使用するダイヤは `static/master/1151205dia.json` の 202612b（時刻表と行路。oud2 の減便ダイヤ → 新練習ダイヤ → 202612b の順に切り替え。2026-12-04。形式は `docs/data-sources.md`）、キロ程は手作りの `static/master/kiloposts.csv`（起点は遊園前 = 0 m）、列車番号は RTM の編成のエンティティ名に入れる運用です。確認済み: その名前は `TrainData.name` として WebCTC の Web 画面に表示されます。未確認: JSON の列車番号の括弧の数字（おそらく行路番号）と `cars`・`ops` の意味。oud2 の読み方は `docs/oud2-format.md`。
+- 決定済み: 使用するダイヤは指令の画面で切り替え（`static/master/dias.csv`。現行ダイヤ = `1151205dia.json` の 202612b、練習ダイヤ = `shin-renshu-24h.json` の新練習ダイヤ。2026-12-08。以前は oud2 の減便ダイヤ → 新練習ダイヤ → 202612b の順に切り替え。形式は `docs/data-sources.md`）、キロ程は手作りの `static/master/kiloposts.csv`（起点は遊園前 = 0 m）、列車番号は RTM の編成のエンティティ名に入れる運用です。確認済み: その名前は `TrainData.name` として WebCTC の Web 画面に表示されます。未確認: JSON の列車番号の括弧の数字（おそらく行路番号）と `cars`・`ops` の意味。oud2 の読み方は `docs/oud2-format.md`。
 - WebCTC の API はソースで確認済み（`docs/webctc-api.md`）。信号の現示は画面に出さないため、取得しません（決定）。
 - 決定済み: 通告の種類は着線変更・徐行・運転抑止・臨時停車・臨時通過・行先変更・自由文で、受領後は常時反映（spec.md）。バックエンドの置き場と指令側の画面も決定済み（`docs/tasks.md` の M6、M6b）。
 

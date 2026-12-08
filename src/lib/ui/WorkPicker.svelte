@@ -3,6 +3,7 @@
 	行路の一覧の上の検索欄で、列車番号からの逆引き（部分一致。全角・小文字も可）。結果の選択で運転の画面へ直行。
 	「いまから」の欄は、現在時刻以降に始発を出る列車を発時刻の順に一覧（要望による追加）。選択で運転の画面へ直行。
 	WebCTC との照合（自車の特定・折り返しの自動切り替え）はルート側（M5）。
+	行路の一覧の題名の横に使用中のダイヤの名前（指令が切り替え。dias.csv）。
 -->
 <script lang="ts">
 	import { departingAfter, formatClockParts } from '../core/derive.ts';
@@ -14,7 +15,8 @@
 		nowSec,
 		current,
 		onpick,
-		oncancel
+		oncancel,
+		dia = null
 	}: {
 		works: WorkSummary[];
 		/** 現在時刻（0 時からの秒。ルートが時計の補正後の値を供給） */
@@ -24,6 +26,8 @@
 		onpick: (work: WorkSummary, trainKey: string) => void;
 		/** 再選択を中止して運転の画面へ復帰。初回はなし */
 		oncancel?: () => void;
+		/** 使用中のダイヤの名前（題名の横）。なければ非表示 */
+		dia?: string | null;
 	} = $props();
 
 	// __checkTextInsets() は文字の余白の検査（src/lib/ui/text-inset.ts）
@@ -65,7 +69,7 @@
 		{#if work}
 			<button type="button" class="back" onclick={() => (opened = null)}>行路の一覧</button>
 		{/if}
-		<h1>{work ? `${work.name} の列車` : '行路の選択'}</h1>
+		<h1>{work ? `${work.name} の列車` : dia ? `行路の選択　${dia}` : '行路の選択'}</h1>
 		{#if oncancel}
 			<button type="button" class="back cancel" onclick={oncancel}>運転に戻る</button>
 		{/if}

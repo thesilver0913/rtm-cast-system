@@ -4,6 +4,7 @@
 // - /version・/update: リリースによるアップデートの検知と実施（指令のパスワード。server/update.ts）
 // - /notices*: 通告の受け渡し。規則は src/lib/core/notice-hub.ts。保存先は JSON ファイル（環境変数 DATA_FILE）
 //   認証は Worker と同じ（運転台の取得・受領は不要、指令の操作は Authorization: Bearer <DISPATCH_TOKEN>）
+// - /dia: 使用中のダイヤ（dias.csv の ID）。GET は認証なし、POST { id } は指令のパスワード。保存先は環境変数 SETTINGS_FILE
 // HTTPS（PWA に必須）は前段のリバースプロキシ（Caddy・nginx など）で終端。手順は docs/server-setup.md
 // ponytail: 保存は 1 ファイルへの全件の読み書き。通告が数千件を超えるなら SQLite へ
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -12,12 +13,14 @@ import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { ackServerNotice, addNotice, cancelServerNotice, isForTrain, parseNoticeInput } from "../src/lib/core/notice-hub.ts";
 import type { ServerNotice } from "../src/lib/core/types.ts";
+import { DIAS_FILE, parseDiasCsv } from "../src/lib/adapters/master-source.ts";
 import { RESTART_EXIT_CODE, startUpdate, versionInfo } from "./update.ts";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? "127.0.0.1";
 const ROOT = resolve(process.env.BUILD_DIR ?? "build");
 const DATA_FILE = resolve(process.env.DATA_FILE ?? "storage/notices.json");
+const SETTINGS_FILE = resolve(process.env.SETTINGS_FILE ?? "storage/settings.json");
 const { WEBCTC_URL, DISPATCH_TOKEN } = process.env;
 
 // ---- 通告の保存 -------------------------------------------------------------
@@ -33,11 +36,12 @@ function load(): Store {
 }
 
 /** 一時ファイルへの書き込みと置き換え（書き込み中の停止でも元のファイルは無傷） */
-function save(store: Store) {
-  mkdirSync(dirname(DATA_FILE), { recursive: true });
-  writeFileSync(`${DATA_FILE}.tmp`, JSON.stringify(store));
-  renameSync(`${DATA_FILE}.tmp`, DATA_FILE);
+function writeJson(file: string, value: unknown) {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(`${file}.tmp`, JSON.stringify(value));
+  renameSync(`${file}.tmp`, file);
 }
+const save = (store: Store) => writeJson(DATA_FILE, store);
 
 const send = (res: ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -126,6 +130,27 @@ async function update(req: IncomingMessage, res: ServerResponse, url: URL) {
   return send(res, 404, { error: "不明な操作" });
 }
 
+// ---- 使用中のダイヤ ----------------------------------------------------------------
+
+interface Settings {
+  /** 使用中のダイヤの ID（dias.csv）。未設定なら一覧の先頭 */
+  dia?: string;
+}
+
+const loadSettings = (): Settings => (existsSync(SETTINGS_FILE) ? JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) : {});
+
+async function dia(req: IncomingMessage, res: ServerResponse) {
+  if (req.method === "GET") return send(res, 200, { id: loadSettings().dia ?? null });
+  if (req.method !== "POST") return send(res, 405, { error: "GET・POST のみ" });
+  if (!authorized(req, res)) return;
+  const body = (await readJson(req)) as { id?: unknown } | null;
+  const file = join(ROOT, "master", DIAS_FILE);
+  const list = isFile(file) ? parseDiasCsv(readFileSync(file, "utf8")) : [];
+  if (typeof body?.id !== "string" || !list.some((d) => d.id === body.id)) return send(res, 400, { error: "一覧にないダイヤ" });
+  writeJson(SETTINGS_FILE, { ...loadSettings(), dia: body.id });
+  return send(res, 200, { id: body.id });
+}
+
 // ---- WebCTC へのプロキシ -----------------------------------------------------------
 
 async function webctc(res: ServerResponse, url: URL) {
@@ -192,6 +217,7 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (url.pathname === "/notices" || url.pathname.startsWith("/notices/")) return await notices(req, res, url);
     if (url.pathname === "/version" || url.pathname === "/update") return await update(req, res, url);
+    if (url.pathname === "/dia") return await dia(req, res);
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "GET のみ" });
     if (url.pathname.startsWith("/api/")) return await webctc(res, url);
     serveStatic(res, url, req.method === "HEAD");

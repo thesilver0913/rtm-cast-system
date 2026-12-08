@@ -44,6 +44,7 @@ cp server/.env.example server/.env
 | `WEBCTC_URL` | WebCTC の URL。`/api/trains` などをそのまま転送 |
 | `DISPATCH_TOKEN` | 指令の画面（`/dispatch`）のパスワード。推測されにくい長いランダムな文字列を推奨（例 `openssl rand -hex 24`）。未設定の場合、指令の操作は不可 |
 | `DATA_FILE` | 通告の保存先のファイル。既定は `storage/notices.json`（`.gitignore` 済み） |
+| `SETTINGS_FILE` | 使用中のダイヤ（指令の画面で切り替え）の保存先のファイル。既定は `storage/settings.json` |
 | `UPDATE_REPO` | 更新元の GitHub のリポジトリ（`owner/name`）。既定は git の `origin` |
 
 起動と動作の確認:
@@ -151,6 +152,12 @@ sudo systemctl restart rtm-cast
 
 - 正本は `static/master/`（形式は `docs/data-sources.md`）。差し替え後に `npm run build` で `build/master/` へ反映（Node の再起動は不要）。
 - 急ぎの場合は `build/master/` の直接の書き換えも可能。ただし、次のビルドで `static/master/` の内容に復帰。
+
+## ダイヤの切り替え
+
+- 指令の画面の左の帯（通告者の下）に使用中のダイヤを表示。押すと一覧（`static/master/dias.csv`）から選んで切り替え（確認のため 2 回の押下）。
+- 運転台の iPad には次の行路の選択から反映。運転中の列車はそのまま継続し、行路の選択の画面の表示時（と表示中の 15 秒ごと）に新しいダイヤを読み込み。
+- 使用中のダイヤは `SETTINGS_FILE` に保存（再起動・アップデートの後も維持）。未設定なら一覧の先頭。ダイヤの追加は `dias.csv` への行の追加と JSON の配置、`npm run build`。
 
 ## 通告の保存
 

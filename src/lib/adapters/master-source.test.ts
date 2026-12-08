@@ -3,11 +3,56 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { focusIndex } from "../core/derive.ts";
 import { reduceTrip } from "../core/reduce.ts";
-import { buildRouteMaster, csvRows, MASTER_FILES, parseDispatchersCsv, tripStateOf, type MasterTexts } from "./master-source.ts";
+import {
+  buildRouteMaster,
+  csvRows,
+  DIAS_FILE,
+  MASTER_FILES,
+  parseDiasCsv,
+  parseDispatchersCsv,
+  pickDia,
+  tripStateOf,
+  type DiaEntry,
+  type MasterTexts,
+} from "./master-source.ts";
 
 const read = (f: string) => readFileSync(new URL(`../../../static/master/${f}`, import.meta.url), "utf8");
-const texts = Object.fromEntries(Object.entries(MASTER_FILES).map(([k, f]) => [k, read(f)])) as MasterTexts;
-const route = buildRouteMaster(texts);
+const dias = parseDiasCsv(read(DIAS_FILE));
+const csvTexts = Object.fromEntries(Object.entries(MASTER_FILES).map(([k, f]) => [k, read(f)]));
+const routeOf = (d: DiaEntry) => buildRouteMaster({ ...csvTexts, dia: read(d.file) } as MasterTexts, d);
+const texts = { ...csvTexts, dia: read(pickDia(dias, "current")!.file) } as MasterTexts;
+// 以下の実ダイヤの検査は現行ダイヤ（202612b）
+const route = routeOf(pickDia(dias, "current")!);
+
+test("ダイヤの一覧: 現行（既定）と練習。未設定・一覧にない ID は先頭", () => {
+  expect(dias.map((d) => [d.id, d.name, d.file])).toEqual([
+    ["current", "現行ダイヤ", "1151205dia.json"],
+    ["practice", "練習ダイヤ", "shin-renshu-24h.json"],
+  ]);
+  expect(pickDia(dias, null)!.id).toBe("current");
+  expect(pickDia(dias, "ない")!.id).toBe("current");
+  expect(pickDia(dias, "practice")!.id).toBe("practice");
+  expect(pickDia([], null)).toBe(null);
+  expect(parseDiasCsv("ID,名前,ファイル\na,,a.json\na,重複,b.json\n,名前のみ,\nb,B,\n")).toEqual([{ id: "a", name: "a", file: "a.json" }]);
+  expect(route.dia?.id).toBe("current");
+});
+
+test("すべてのダイヤの変換の成功と、時刻表の警告なし", () => {
+  for (const d of dias) {
+    const r = routeOf(d);
+    const bad = r.works.flatMap((w) => w.trains).filter((t) => r.train(t.key)!.issues.length);
+    expect(bad, d.file).toEqual([]);
+    expect(r.works.length, d.file).toBeGreaterThan(0);
+  }
+});
+
+test("練習ダイヤ: 行路 34 本、急行 7007 は遊園前より先の駅なし", () => {
+  const r = routeOf(pickDia(dias, "practice")!);
+  expect(r.works).toHaveLength(34);
+  expect(r.train("7007")!.destination).toBe("学園都市");
+  expect(r.train("0582(139)")!.timetable.trainNo).toBe("0582");
+  expect(r.master.stations.filter((s) => s.kilopost < 0)).toEqual([]);
+});
 
 test("急行 7101: 番線 -1 は通過、文字列は停車でその着線、時刻表の警告なし", () => {
   const t = route.train("7101")!;

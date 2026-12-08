@@ -29,7 +29,7 @@ API の詳細は `docs/webctc-api.md`（ソースのコミット f008f86 で確�
 
 ## マスタデータ（ダイヤ改正で変化するもの）
 
-時刻表と行路は、ダイヤの JSON（`static/master/1151205dia.json`、ダイヤ名 202612b。112 本、行路 19 本。元は `http://city.hakata-gov.com:50421/hakata_new/1151205dia.json`。2026-12-04 に新練習ダイヤ `shin-renshu-24h.json` から切り替え。遊園前より先の北湊中央〜山手台と板屋は `kiloposts.csv` に未整備で、始発・終着以外は時刻表から除外。遊園前より先は外挿で負のキロ程になるため、`master-source.test.ts` の負のキロ程の検査から暫定で除外）から取得します（決定。実装は `src/lib/adapters/dia-json/` と `src/lib/adapters/master-source.ts`）。マスタのファイルは `static/master/` に置き、起動時にサーバーの `/master/` から取得します。ダイヤ改正や自前マスタの更新は、ファイルの差し替えのみで完了します（再ビルド不要）。先に受け取った OuDiaSecond の `.oud2`（`data/master/nanboku_202604_E3.oud2`。元は `http://city.hakata-gov.com:50421/shiotime_20261023new.html` に格納。読み方は `docs/oud2-format.md`）は別のダイヤで、同じ列車番号でも時刻が不一致のため、時刻表には使いません。どちらにも含まれない項目（キロ程、速度、停止位置、浸水域、編成、信号）は自前で用意します。
+時刻表と行路は、ダイヤの JSON から取得します。切り替えのできるダイヤは `static/master/dias.csv` に列挙し、指令の画面で切り替えます（2026-12-08。使用中のダイヤはサーバーの `/dia`、未設定と `/dia` のないサーバーでは一覧の先頭）。現行ダイヤは `static/master/1151205dia.json`（ダイヤ名 202612b。112 本、行路 19 本。元は `http://city.hakata-gov.com:50421/hakata_new/1151205dia.json`。2026-12-04 に新練習ダイヤ `shin-renshu-24h.json` から切り替え。練習ダイヤは新練習ダイヤ `shin-renshu-24h.json`（617 本、行路 34 本）。遊園前より先の北湊中央〜山手台と板屋は `kiloposts.csv` に未整備で、始発・終着以外は時刻表から除外。遊園前より先は外挿で負のキロ程になるため、`master-source.test.ts` の負のキロ程の検査から暫定で除外）から取得します（決定。実装は `src/lib/adapters/dia-json/` と `src/lib/adapters/master-source.ts`）。マスタのファイルは `static/master/` に置き、起動時にサーバーの `/master/` から取得します。ダイヤ改正や自前マスタの更新は、ファイルの差し替えのみで完了します（再ビルド不要）。先に受け取った OuDiaSecond の `.oud2`（`data/master/nanboku_202604_E3.oud2`。元は `http://city.hakata-gov.com:50421/shiotime_20261023new.html` に格納。読み方は `docs/oud2-format.md`）は別のダイヤで、同じ列車番号でも時刻が不一致のため、時刻表には使いません。どちらにも含まれない項目（キロ程、速度、停止位置、浸水域、編成、信号）は自前で用意します。
 
 JSON の形式: `station` は駅の並び、`group.<ダイヤ名>.work` は行路名 → 列車番号の並び、`group.<ダイヤ名>.train` は列車番号 → `{cars, type, note, ops, data}`。`data` の行は `[駅名, 番線, 着, 発, 0]` で、時刻は `"HHMMSS"` か `0`（なし）。番線の `-1` は通過、0 以上の数は停車で、0 から順に割り振った番線（`0` = 1 番線。ユーザーの見立て）、文字列は停車でその着線（`下本` など）。番線は画面に出さないため `platform` に格納。発のみの停車は、着を発と同値とします。
 
@@ -62,6 +62,7 @@ JSON の形式: `station` は駅の並び、`group.<ダイヤ名>.work` は行�
 | `stop-targets.csv` | 駅名, 着線, 両数, 目標, 方向 | 着線が空ならその駅のすべての着線。方向は「下り」（キロ程の増える向き）か「上り」、空なら両方向。目標は菱形に出す文字（3・4 両は停車位置の調査結果から。「6・4」（6 両と 4 両の目標あり）→「4」、「6のみ」→「6」、「共通」→「○」の暫定。2026-11-30） |
 | `hazard-zones.csv` | ID, 開始キロ程(m), 終了キロ程(m) | 浸水域 |
 | `signals.csv` | 種別, キロ程(m), 駅名 | 種別は「場内」「出発」「閉塞」。画面に出すのは場内の位置のみ |
+| `dias.csv` | ID, 名前, ファイル | 切り替えのできるダイヤの一覧。先頭が既定。ID はサーバーの保存（`storage/settings.json`）に使用するため、変更時は指令の画面で選び直し。現状は `current`（現行ダイヤ）と `practice`（練習ダイヤ） |
 | `dispatchers.csv` | 名前 | 指令の画面の通告者の名簿。本名は不可（活動名や役名） |
 
 ## イベント・操作データ（自前バックエンドで保持するもの）

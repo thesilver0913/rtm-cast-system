@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { activeDiaId } from '#lib/adapters/dia-source.ts';
 	import { driverNoticeSource } from '#lib/adapters/notice-source.ts';
 	import { httpMasterSource, tripStateOf, type RouteMaster, type WorkSummary } from '#lib/adapters/master-source.ts';
 	import {
@@ -31,14 +32,32 @@
 	let store = $state.raw<TripStore | null>(null);
 	let current = $state<{ work: string; train: string } | null>(null);
 	let picking = $state(true);
-	// 行路の選択の「いまから」の基準の時刻。選択の画面の表示中のみ 15 秒ごとに更新
+	// 行路の選択の「いまから」の基準の時刻。選択の画面の表示中のみ 15 秒ごとに更新。
+	// 同時に使用中のダイヤ（指令が切り替え）を確認し、変われば読み直し（運転中の列車は継続、次の選択から反映）
 	let nowMs = $state(Date.now());
 	$effect(() => {
 		if (!picking) return;
-		nowMs = Date.now();
-		const t = setInterval(() => (nowMs = Date.now()), 15000);
+		const tick = () => {
+			nowMs = Date.now();
+			untrack(syncDia);
+		};
+		tick();
+		const t = setInterval(tick, 15000);
 		return () => clearInterval(t);
 	});
+
+	async function syncDia() {
+		const id = await activeDiaId();
+		if (!route?.dia || id === null || id === route.dia.id) return;
+		const r = await httpMasterSource().load().catch(() => null);
+		if (!r || r.dia?.id === route?.dia?.id) return;
+		// 列車・WayPoint の基準点・信号は新しいダイヤの駅で作り直し
+		anchors = [];
+		liveSignals = [];
+		store = null;
+		current = null;
+		route = r;
+	}
 
 	let liveOn = $state(new URLSearchParams(globalThis.location?.search).get('live') !== 'off');
 	const live = webctcLiveSource();
@@ -212,7 +231,7 @@
 {:else if !route}
 	<p class="message">マスタを読み込み中</p>
 {:else if picking || !store}
-	<WorkPicker works={route.works} nowSec={secondsOfDayAt(store ? correctedNowMs(store.state.clock, nowMs) : nowMs)} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
+	<WorkPicker works={route.works} dia={route.dia?.name} nowSec={secondsOfDayAt(store ? correctedNowMs(store.state.clock, nowMs) : nowMs)} {current} onpick={pick} oncancel={store ? () => (picking = false) : undefined} />
 {:else}
 	<TripScreen {store} ontrain={() => (picking = true)} {liveMessage} {onlive} {liveText} {liveOn} onlivetoggle={toggleLive} {autoOn} onautotoggle={() => (autoOn = !autoOn)} {chime} onchimetoggle={toggleChime} onstaff={() => (staff = true)} />
 	{#if staff}

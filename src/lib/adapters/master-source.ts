@@ -1,8 +1,10 @@
 // マスタの入口（MasterSource）。起動時にサーバーの /master/ からファイルを取得し、画面用の型へ変換。
 // ダイヤ改正はファイルの差し替えのみ（再ビルド不要）。ファイルの形式は docs/data-sources.md。
 //
-// - 1151205dia.json  時刻表と行路（ダイヤの JSON）
-// - kiloposts.csv         駅名,キロ程(m),略称,WayPoint。キロ程が空の駅は「画面に出さない点」。
+// - dias.csv              ID,名前,ファイル。切り替えのできるダイヤの一覧（先頭が既定）。使用中のダイヤは
+//                         サーバーの /dia（指令が切り替え。dia-source.ts）、なければ一覧の先頭
+// - <ダイヤの JSON>       時刻表と行路（dias.csv のファイル。1151205dia.json・shin-renshu-24h.json）
+// - kiloposts.csv        駅名,キロ程(m),略称,WayPoint。キロ程が空の駅は「画面に出さない点」。
 //                         WayPoint は WebCTC の WayPoint の識別名（空なら駅名を表示名として検索）
 // - speed-limits.csv      種別（区間/制限）,開始キロ程(m),終了キロ程(m),速度(km/h),臨時（1 なら臨時）
 // - stop-targets.csv      駅名,着線（空ならすべて）,両数,目標
@@ -23,9 +25,10 @@ import type {
   TripState,
 } from "../core/types.ts";
 import { diaSeconds, diaTimetable, type DiaJson } from "./dia-json/trip.ts";
+import { activeDiaId } from "./dia-source.ts";
 
+/** ダイヤ以外のマスタのファイル（ダイヤは dias.csv で選択） */
 export const MASTER_FILES = {
-  dia: "1151205dia.json",
   kiloposts: "kiloposts.csv",
   speedLimits: "speed-limits.csv",
   stopTargets: "stop-targets.csv",
@@ -33,7 +36,29 @@ export const MASTER_FILES = {
   signals: "signals.csv",
 } as const;
 
-export type MasterTexts = Record<keyof typeof MASTER_FILES, string>;
+/** dia はダイヤの JSON の本文 */
+export type MasterTexts = Record<keyof typeof MASTER_FILES | "dia", string>;
+
+export const DIAS_FILE = "dias.csv";
+
+/** 切り替えのできるダイヤ（dias.csv の 1 行） */
+export interface DiaEntry {
+  id: string;
+  name: string;
+  file: string;
+}
+
+/** dias.csv の読み取り。ID・ファイルのない行と ID の重複は除外 */
+export function parseDiasCsv(text: string): DiaEntry[] {
+  const out: DiaEntry[] = [];
+  for (const [id, name, file] of csvRows(text)) {
+    if (id && file && !out.some((d) => d.id === id)) out.push({ id, name: name || id, file });
+  }
+  return out;
+}
+
+/** 使用するダイヤ。指定の ID が一覧になければ（未設定を含む）一覧の先頭 */
+export const pickDia = (list: DiaEntry[], id: string | null): DiaEntry | null => list.find((d) => d.id === id) ?? list[0] ?? null;
 
 export interface TrainSummary {
   /** ダイヤの JSON のキー（括弧付きもあり） */
@@ -53,6 +78,8 @@ export interface WorkSummary {
 }
 
 export interface RouteMaster {
+  /** 使用中のダイヤ（dias.csv の行）。テストなどで直接組み立てた場合は null */
+  dia: DiaEntry | null;
   master: Master;
   works: WorkSummary[];
   /** 列車の時刻表。なければ null。issues は時刻表の検証の警告（画面には非表示） */
@@ -63,18 +90,31 @@ export interface MasterSource {
   load(): Promise<RouteMaster>;
 }
 
-/** サーバーの /master/ から取得。1 つでも取得不可なら、ファイル名を添えて失敗 */
+async function fetchText(base: string, file: string): Promise<string> {
+  const res = await fetch(`${base}/${file}`);
+  if (!res.ok) throw new Error(`マスタ ${file} の取得不可（${res.status}）`);
+  return res.text();
+}
+
+/** ダイヤの一覧（dias.csv） */
+export async function httpDias(base = "/master"): Promise<DiaEntry[]> {
+  return parseDiasCsv(await fetchText(base, DIAS_FILE));
+}
+
+/**
+ * サーバーの /master/ から取得。使用するダイヤは /dia の ID（なければ dias.csv の先頭）。
+ * 1 つでも取得不可なら、ファイル名を添えて失敗
+ */
 export function httpMasterSource(base = "/master"): MasterSource {
   return {
     async load() {
+      const [list, id] = await Promise.all([httpDias(base), activeDiaId()]);
+      const dia = pickDia(list, id);
+      if (!dia) throw new Error(`マスタ ${DIAS_FILE} にダイヤなし`);
       const entries = await Promise.all(
-        Object.entries(MASTER_FILES).map(async ([k, file]) => {
-          const res = await fetch(`${base}/${file}`);
-          if (!res.ok) throw new Error(`マスタ ${file} の取得不可（${res.status}）`);
-          return [k, await res.text()] as const;
-        }),
+        [...Object.entries(MASTER_FILES), ["dia", dia.file] as const].map(async ([k, file]) => [k, await fetchText(base, file)] as const),
       );
-      return buildRouteMaster(Object.fromEntries(entries) as MasterTexts);
+      return buildRouteMaster(Object.fromEntries(entries) as MasterTexts, dia);
     },
   };
 }
@@ -146,7 +186,7 @@ export function hideEstimated(timetable: Timetable, estimated: string[]): { time
 const SPEED_KIND: Record<string, SpeedLimit["kind"]> = { 区間: "section", 制限: "restriction" };
 const SIGNAL_KIND: Record<string, Signal["kind"]> = { 場内: "home", 出発: "starting", 閉塞: "block" };
 
-export function buildRouteMaster(t: MasterTexts): RouteMaster {
+export function buildRouteMaster(t: MasterTexts, dia: DiaEntry | null = null): RouteMaster {
   const json: DiaJson = JSON.parse(t.dia);
   const group = Object.values(json.group)[0];
   const names = json.station.map(([n]) => n);
@@ -211,6 +251,7 @@ export function buildRouteMaster(t: MasterTexts): RouteMaster {
   };
 
   return {
+    dia,
     master: { stations, speedLimits, stopTargets, signals, hazardZones, trackMappings: [] },
     works: Object.entries(group.work).map(([name, keys]) => ({ name, trains: keys.map(summary) })),
     train,
